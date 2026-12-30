@@ -1,0 +1,23 @@
+# Notes for anyone (or any AI) editing Ura
+
+Plain HTML, CSS and JavaScript. No framework and no build step. The scripts share one global scope and load in the order listed in `js/boot.js`.
+
+## Never commit
+
+- Anything from `Ura private.json`: birth details, chart, pillars, messages, chapters, diary entries.
+- Keys, the relay's secret word, or names of people.
+
+## Design
+
+- Hiragino Mincho for titles and messages, SF for the interface, SF Mono for small labels. Keep the sizes already in `css/style.css`.
+- Black on off-white, and off-white on black in dark mode. One red, used only as an accent.
+- One line grid runs behind every page. At most one floating button per page. Sheets come from below.
+- Respect reduced motion.
+
+## Writing
+
+- A warm, clever friend talking to one person. Flowing, connected sentences in everyday words. No short choppy lines, slogans or hedging.
+- Never explain how a message was made, and never refer to something she would have to remember.
+- Only card and coin readings name their cards.
+- Leave out illness, death, grief, loss and pets, unless the question asked right now is about them. `TENDER` in `js/prompts.js` keeps such notes from being sent or shown again. Keep it.
+- Every text is checked by `FAULTS` or `cardFaults` before it appears.

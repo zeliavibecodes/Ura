@@ -1,0 +1,8 @@
+Ura private*.json
+*private*.json
+ura-almanac.json
+ura-notes.json
+node_modules
+.vercel
+.env*
+.DS_Store

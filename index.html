@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Ura" />
+    <meta name="theme-color" content="#FAFAF9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <link rel="icon" href="icons/icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Ura</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <canvas id="bg" aria-hidden="true"></canvas>
+
+    <main id="app" hidden>
+      <header id="clock"><span id="c1"></span><span id="c2"></span></header>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-t="today">Today</button>
+        <button role="tab" data-t="chapter">Chapter</button>
+        <button role="tab" data-t="grim">Grimoire</button>
+      </div>
+      <section id="today">
+        <div id="sigil"></div>
+        <button id="line" class="mono"></button>
+        <h1 id="msg" aria-live="polite"></h1>
+        <div id="extra"></div>
+      </section>
+      <section id="chapter" hidden>
+        <div id="cal"></div>
+        <div id="chs"></div>
+      </section>
+      <section id="grim" hidden></section>
+    </main>
+
+    <!-- shown once, until the private file is opened -->
+    <main id="hello" hidden></main>
+
+    <button id="pill" hidden>
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg><span></span>
+    </button>
+    <div id="scrim" hidden></div>
+    <div id="sheet" role="dialog" aria-modal="true" tabindex="-1" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <div id="zoom" role="dialog" aria-modal="true" hidden></div>
+
+    <script src="js/boot.js"></script>
+  </body>
+</html>

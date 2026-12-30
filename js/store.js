@@ -1,0 +1,206 @@
+/* What you write is kept on this device, and in your own GitHub Gist once you connect it. */
+const store = {
+  get(k) {
+    try {
+      return JSON.parse(localStorage.getItem('ura-' + k));
+    } catch (e) {
+      return null;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem('ura-' + k, JSON.stringify(v));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  },
+};
+
+/* S holds your entries by list, then by id. `edited` decides which version is newer. */
+const LISTS = ['draws', 'rites', 'days', 'chapters', 'sigils'];
+const S = { gone: store.get('gone') || {}, life: '', lifeEdited: 0 };
+for (const n of LISTS) S[n] = store.get(n) || {};
+Object.assign(S, store.get('life') || {});
+
+/* the GitHub key, the relay address and the secret word never leave this device */
+const SET = store.get('settings') || {};
+const saveSet = () => store.set('settings', SET);
+
+function keepAll() {
+  let ok = true;
+  for (const n of [...LISTS, 'gone']) ok = store.set(n, S[n]) && ok;
+  ok = store.set('life', { life: S.life, lifeEdited: S.lifeEdited }) && ok;
+  if (!ok) toast('This device is full, so the last change was not saved.');
+}
+function put(n, id, v) {
+  if (v) {
+    S[n][id] = { ...v, edited: Date.now() };
+    delete S.gone[n + '/' + id];
+  } else {
+    delete S[n][id];
+    S.gone[n + '/' + id] = Date.now();
+  }
+  keepAll();
+  syncSoon();
+}
+function setLife(t) {
+  S.life = t;
+  S.lifeEdited = Date.now();
+  keepAll();
+  syncSoon();
+}
+
+/* ---------- two copies become one: the newest version of each entry wins, and removals count ---------- */
+function merge(a, b) {
+  const out = { gone: { ...(a.gone || {}) } };
+  for (const [k, t] of Object.entries(b.gone || {})) out.gone[k] = Math.max(out.gone[k] || 0, t);
+  for (const n of LISTS) {
+    out[n] = { ...(a[n] || {}) };
+    for (const [id, e] of Object.entries(b[n] || {}))
+      if (!out[n][id] || (e.edited || 0) > (out[n][id].edited || 0)) out[n][id] = e;
+    for (const id of Object.keys(out[n])) {
+      const k = n + '/' + id;
+      if (!out.gone[k]) continue;
+      if (out.gone[k] >= (out[n][id].edited || 0)) delete out[n][id];
+      else delete out.gone[k];
+    }
+  }
+  const newer = (b.lifeEdited || 0) > (a.lifeEdited || 0) ? b : a;
+  out.life = newer.life || '';
+  out.lifeEdited = newer.lifeEdited || 0;
+  return out;
+}
+const sorted = (v) =>
+  v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(
+        Object.keys(v)
+          .sort()
+          .map((k) => [k, sorted(v[k])]),
+      )
+    : v;
+const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+const notes = () => merge(S, {});
+function take(m) {
+  Object.assign(S, m);
+  keepAll();
+}
+
+/* ---------- your GitHub Gist ---------- */
+const NOTES = 'ura-notes.json',
+  ALM = 'ura-almanac.json';
+async function gh(method, path, body) {
+  let r;
+  try {
+    r = await fetch('https://api.github.com' + path, {
+      method,
+      cache: 'no-store',
+      headers: { Authorization: 'Bearer ' + SET.gh, Accept: 'application/vnd.github+json' },
+      body: body && JSON.stringify(body),
+    });
+  } catch (e) {
+    throw new Error('GitHub could not be reached. Check your connection and try again.');
+  }
+  if (r.status === 401)
+    throw new Error('GitHub did not accept this key. Check that it is complete and has not expired.');
+  if (r.status === 403 || r.status === 404)
+    throw new Error('This key is not allowed to use Gists. Tick “gist” when you create it.');
+  if (!r.ok) throw new Error('GitHub returned an error (' + r.status + '). Try again in a moment.');
+  return r.json();
+}
+async function fileOf(g, name) {
+  const f = g.files[name];
+  if (!f) return null;
+  if (!f.truncated) return JSON.parse(f.content);
+  const r = await fetch(f.raw_url);
+  if (!r.ok) throw new Error('GitHub returned an error (' + r.status + '). Try again in a moment.');
+  return r.json();
+}
+const asFile = (v) => ({ content: JSON.stringify(v) });
+
+let busy = null,
+  again = false,
+  soon;
+function syncSoon() {
+  if (SET.gist) {
+    clearTimeout(soon);
+    soon = setTimeout(() => sync().catch(() => {}), 2500);
+  }
+}
+function sync() {
+  if (!SET.gist || !navigator.onLine) return Promise.resolve();
+  if (busy) {
+    again = true;
+    return busy;
+  }
+  busy = (async () => {
+    const g = await gh('GET', '/gists/' + SET.gist),
+      files = {};
+    const far = await fileOf(g, NOTES),
+      m = merge(S, far || {}),
+      changed = !same(m, notes());
+    if (changed) take(m);
+    if (!far || !same(m, merge(far, {}))) files[NOTES] = asFile(m);
+    const alm = await fileOf(g, ALM);
+    if (alm && (alm.made || 0) > (ALMANAC?.made || 0)) store.set('almanac', alm);
+    else if (ALMANAC && (ALMANAC.made || 0) > (alm?.made || 0)) files[ALM] = asFile(ALMANAC);
+    if (Object.keys(files).length) await gh('PATCH', '/gists/' + SET.gist, { files });
+    SET.last = Date.now();
+    saveSet();
+    if (changed && typeof refresh === 'function') refresh();
+  })().finally(() => {
+    busy = null;
+    if (again) {
+      again = false;
+      syncSoon();
+    }
+  });
+  return busy;
+}
+/* finds the Gist Ura made before, or makes one */
+async function connect(key) {
+  const old = { gh: SET.gh, gist: SET.gist };
+  SET.gh = key;
+  try {
+    const list = await gh('GET', '/gists?per_page=100');
+    const g =
+      list.find((x) => x.files?.[NOTES]) ||
+      (await gh('POST', '/gists', {
+        description: 'Ura',
+        public: false,
+        files: { [NOTES]: asFile(notes()), ...(ALMANAC ? { [ALM]: asFile(ALMANAC) } : {}) },
+      }));
+    SET.gist = g.id;
+    saveSet();
+    await sync();
+  } catch (e) {
+    Object.assign(SET, old);
+    saveSet();
+    throw e;
+  }
+}
+
+/* ---------- your private file: the almanac, the line about you and your entries ---------- */
+const exportFile = () => JSON.stringify({ app: 'ura', almanac: ALMANAC, notes: notes() });
+function importFile(text) {
+  let f;
+  try {
+    f = JSON.parse(text);
+  } catch (e) {}
+  if (f?.app !== 'ura' || !f.almanac?.D) throw new Error('This is not an Ura file. Choose the one that ends in .json.');
+  if (!store.set('almanac', f.almanac)) throw new Error('There is not enough room on this device.');
+  take(merge(S, f.notes || {}));
+}
+
+let tt;
+function toast(t) {
+  const e = $('#toast');
+  e.textContent = t;
+  e.hidden = false;
+  clearTimeout(tt);
+  tt = setTimeout(() => (e.hidden = true), 3200);
+}
+addEventListener('online', () => sync().catch(() => {}));
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) sync().catch(() => {});
+});

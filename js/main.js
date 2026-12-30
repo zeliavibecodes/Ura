@@ -1,0 +1,45 @@
+/* Start: the three tabs, then the first sync. */
+function tab(t, first) {
+  if (t !== tabOn || first) close();
+  if ($('#today').classList.contains('hush') && t !== 'today') {
+    cer++;
+    $('#today').classList.remove('hush');
+  }
+  tabOn = t;
+  $$('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.t === t));
+  for (const s of ['today', 'chapter', 'grim']) $('#' + s).hidden = s !== t;
+  scrollTo(0, 0);
+  if (t === 'today') today();
+  if (t === 'chapter') {
+    mon = sel.slice(0, 7);
+    calendar();
+  }
+  if (t === 'grim') grim();
+  measure();
+  clock();
+  pill();
+  const to = [+(t === 'today'), +(t === 'chapter'), +(t === 'grim')];
+  if (first) {
+    w = to;
+    trav = 0;
+    if (!reduced()) anim(to, -5, 3200);
+    else redraw();
+  } else anim(to, 0, 950);
+}
+$$('.tabs button').forEach(
+  (b) =>
+    (b.onclick = () => {
+      if (b.dataset.t === 'today' && tabOn !== 'today') sel = TODAY;
+      tab(b.dataset.t);
+    }),
+);
+/* after a sync brought something new; an open sheet is left alone */
+function refresh() {
+  if (!$('#sheet').hidden) return;
+  if (tabOn === 'today') extras();
+  else if (tabOn === 'chapter') calendar();
+  else grim();
+  pill();
+}
+tab('today', true);
+sync().catch(() => {});
