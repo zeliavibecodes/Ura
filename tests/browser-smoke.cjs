@@ -81,13 +81,16 @@ const server = http.createServer(async (req, res) => {
     assert.equal(relayCalls, 2);
     await page.locator('#scrim').click({position: {x: 10, y: 10}});
     await page.locator('#pill').click();
-    await page.locator('.seg button[data-v="no"]').click();
+    await page.locator('#watch-rating button[data-watch="no"]').click();
+    await page.locator('#resonance-rating button[data-v="yes"]').click();
     await page.locator('#ln').fill('The expected conversation did not happen.');
     await page.locator('#ks').click();
     const note = await page.evaluate(() => JSON.parse(localStorage.getItem('ura-days')));
     assert.equal(note[date].said, reading.headline);
     assert.equal(note[date].watch, reading.watch);
-    assert.equal(note[date].v, 'no');
+    assert.equal(note[date].v, 'yes', 'the reading felt relevant independently of the missed observation');
+    assert.equal(note[date].watchOutcome, 'no');
+    assert.equal(note[date].oracleRevealedAt, stored[date].revealedAt);
     await page.keyboard.press('ArrowRight');
     await page.locator('#line').click();
     assert.equal(await page.locator('#ask').count(), 0, 'future dates cannot masquerade as a new reading');

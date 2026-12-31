@@ -13,7 +13,7 @@ function calendar() {
       s += `<i>${d}</i>`;
       continue;
     }
-    const p = S.days[k]?.v ? 26 : 0;
+    const p = dayHasNote(S.days[k]) ? 26 : 0;
     s += `<button data-k="${k}" class="${k === TODAY ? 'now' : ''}${CH.some((c) => c[1] === k) ? ' st' : ''}" style="background:color-mix(in srgb,var(--ink) ${p}%,transparent)" aria-label="${fmt(k, { day: 'numeric', month: 'long' })}${x.ph ? ', ' + x.ph + ' moon' : ''}"><span class="n">${d}</span>${x.ph ? `<span class="mk ${EC[k] ? 'ecl' : x.ph}"></span>` : ''}</button>`;
   }
   for (let i = 1; (f + n + i - 1) % 7; i++) s += `<i>${i}</i>`;
@@ -186,7 +186,7 @@ function ending(i) {
   const c = CH[i],
     m = S.chapters[i + 1] || {},
     done = ended(i),
-    ds = inCh('days', i).filter((k) => S.days[k].v),
+    ds = inCh('days', i).filter((k) => dayHasNote(S.days[k])),
     lines = ds.filter((k) => S.days[k].line && !TENDER.test(S.days[k].line)),
     sg = inCh('sigils', i),
     dr = inCh('draws', i).filter((k) => S.draws[k].q);

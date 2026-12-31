@@ -23,7 +23,7 @@ const chOf = (k) =>
     CH.findIndex((c) => k >= c[1] && k <= c[2]),
   );
 const almanacSay = (k) => TEXTS[D[k].t],
-  say = (k) => S.days[k]?.said || S.oracles[k]?.headline || almanacSay(k),
+  say = (k) => S.oracles[k]?.headline || S.days[k]?.said || almanacSay(k),
   quiet = (k) => !D[k].ph && D[k].c > 1;
 let sel = TODAY,
   tabOn = 'today',

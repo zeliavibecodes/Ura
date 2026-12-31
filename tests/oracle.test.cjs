@@ -119,6 +119,55 @@ test('daily readings survive backups and sync merges; the first reveal wins', ()
   assert.deepEqual(call(ev, 'merge', {}, {}).oracles, {});
 });
 
+test('a forecast outcome and subjective resonance are independent and tied to a reveal', () => {
+  const ev = sandbox(), date = '2027-01-03', reading = {...sample, revealedAt: 100, version: 3};
+  const note = call(ev, 'reflectionEntry', {}, date, reading, sample.headline, 'yes', 'no', 'No such exchange happened.');
+  assert.equal(note.v, 'yes');
+  assert.equal(note.watchOutcome, 'no');
+  assert.equal(note.oracleRevealedAt, 100);
+  assert.equal(note.said, reading.headline);
+  assert.equal(note.watch, reading.watch);
+  assert.equal(call(ev, 'reflectionOutcome', note, reading), 'no');
+  assert.equal(call(ev, 'reflectionOutcome', note, {...reading, revealedAt: 200}), '');
+  assert.equal(call(ev, 'reflectionOutcome', note, {...reading, watch: 'Different observation'}), '');
+  assert.equal(call(ev, 'reflectionOutcome', {v:'yes', said:reading.headline, watch:reading.watch}, reading), '');
+  const watchOnly = call(ev, 'reflectionEntry', {}, date, reading, sample.headline, '', 'unsure', '');
+  assert.equal(watchOnly.v, '');
+  assert.equal(call(ev, 'dayHasNote', watchOnly), true);
+  assert.equal(call(ev, 'reflectionOutcome', watchOnly, reading), 'unsure');
+  assert.equal(call(ev, 'dayHasNote', {line:'A note only'}), true);
+  assert.equal(call(ev, 'dayHasNote', {v:'',watchOutcome:'',line:''}), false);
+  const changed = call(ev, 'reflectionEntry', note, date, {...reading, revealedAt: 80}, sample.headline, 'part', 'yes', 'Changed note');
+  assert.equal(changed.oracleRevealedAt, 100, 'editing must not attach old feedback to a different reveal');
+  assert.equal(call(ev, 'reflectionOutcome', changed, {...reading, revealedAt: 80}), '');
+});
+
+test('past forecast counts include misses, uncertain and unrated; never count legacy or mismatched feedback as hits', () => {
+  const ev = sandbox(), reading = {...sample,revealedAt:100};
+  const dates = Array.from({length:8},(_,i)=>'2027-01-0'+(i+1));
+  const [yes,part,no,unsure,legacy,conflict,today,future] = dates;
+  const make = (date, outcome, readingOverride=reading) => call(ev,'reflectionEntry',{},date,readingOverride,sample.headline,'yes',outcome,'');
+  const state = {oracles:Object.fromEntries(dates.map(d=>[d,reading])),days:{
+    [yes]:make(yes,'yes'),[part]:make(part,'part'),[no]:make(no,'no'),[unsure]:make(unsure,'unsure'),
+    [legacy]:{v:'yes',said:sample.headline},[conflict]:make(conflict,'yes',{...reading,revealedAt:200}),
+    [today]:make(today,'yes'),[future]:make(future,'yes'),
+  }};
+  assert.deepEqual(call(ev,'reflectionStats',state,today),{yes:1,part:1,no:1,unsure:1,unrated:2});
+  const c = call(ev,'oracleContext',state,today,1);
+  const earlier = date=>c.previousDays.find(d=>d.date===date);
+  assert.equal(earlier(no).observedOutcome,'did not happen');
+  assert.equal(earlier(no).priorWatch,sample.watch);
+  assert.equal(earlier(yes).outcome,'resonated');
+  assert.equal(earlier(conflict).observedOutcome,undefined);
+  assert.equal(earlier(legacy).observedOutcome,undefined);
+  assert.equal(earlier(today),undefined);
+  ev('take(merge('+JSON.stringify(state)+',{}))');
+  const backup = JSON.parse(ev('exportFile()'));
+  assert.equal(backup.notes.days[no].watchOutcome,'no');
+  assert.equal(backup.notes.days[no].oracleRevealedAt,100);
+  assert.equal(call(ev,'withoutOracles',backup.notes).days[no].watchOutcome,'no');
+});
+
 test('keeper guards Today, preserves first reveal, and stores only parsed result', () => {
   const ev = sandbox();
   ev(`setInterval = () => {};
@@ -219,4 +268,20 @@ test('maximal typical profile and history fit the relay with oldest notes remove
   assert.ok(p.length<=13700);
   assert.match(p,/"weekday":"Sunday"/);
   assert.match(p,/personalGrimoire/);
+});
+
+test('crowded prompts preserve every signal and writing preferences without changing the stored portrait', () => {
+  const ev = sandbox();
+  ev(`const crowded = Array.from({length:15}, (_,i)=>({id:'test-'+i,kind:'synthetic signal',details:'x'.repeat(340)}));
+    const fullPortrait = normalizeProfile(Object.fromEntries(Object.keys(PROFILE_FIELDS).map(k=>[k,'long word '.repeat(400)])));
+    const crowdedContext={personalGrimoire:fullPortrait,currentIntention:'z'.repeat(500),previousDays:[{observation:'history '.repeat(50)}],previousOracles:[]};
+    const originalContext=JSON.stringify(crowdedContext);
+    const crowdedPrompt=oraclePrompt('2027-01-03',crowded,crowdedContext);
+    const sent=JSON.parse(crowdedPrompt.split('\\n').at(-1));`);
+  assert.ok(ev('crowdedPrompt.length') <= 13700);
+  assert.equal(ev('JSON.stringify(crowdedContext)===originalContext'), true);
+  assert.equal(ev('JSON.stringify(sent.evidence)===JSON.stringify(crowded)'), true);
+  assert.equal(ev('sent.context.personalGrimoire.preferences===fullPortrait.preferences'), true);
+  assert.equal(ev('sent.context.previousDays.length'),0);
+  assert.equal(ev('Object.keys(sent.context.personalGrimoire).length'),5);
 });

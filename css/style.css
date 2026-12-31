@@ -439,6 +439,12 @@ section {
   font-size: 15px;
   color: var(--ink-2);
 }
+.seg.seg-four {
+  grid-template-columns: repeat(4, 1fr);
+}
+.seg-four button {
+  font-size: 13px;
+}
 .seg button[aria-pressed='true'] {
   background: var(--fill-strong);
   color: var(--ink);

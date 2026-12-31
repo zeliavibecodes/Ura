@@ -110,7 +110,7 @@ const drawSig = (cv, t) => {
 function grim() {
   const sg = Object.keys(S.sigils).sort().reverse(),
     nx = RITES.filter((r) => r[1] >= TODAY && (r[3] !== 'Wheel of the year' || store.get('wheel'))).slice(0, 3),
-    dn = Object.keys(S.days).filter((k) => S.days[k].v).length,
+    dn = Object.keys(S.days).filter((k) => dayHasNote(S.days[k])).length,
     cn = Object.keys(S.chapters).filter((k) => S.chapters[k].answer || S.chapters[k].closed).length,
     wn = Object.keys(S.draws).length,
     rn = Object.keys(S.rites).length;
@@ -201,18 +201,20 @@ const KEPT = {
   },
   days() {
     const ks = Object.keys(S.days)
-        .filter((k) => S.days[k].v)
+        .filter((k) => dayHasNote(S.days[k]))
         .sort()
         .reverse(),
-      n = (v) => ks.filter((k) => S.days[k].v === v).length;
+      counts = reflectionStats(S, tokyoDay()),
+      hasPastReadings = Object.values(counts).some(n => n > 0),
+      summary = hasPastReadings ? `${hd('What you reported')}<p class="tx">${counts.yes} happened · ${counts.part} partly · ${counts.no} did not happen · ${counts.unsure} unsure · ${counts.unrated} unrated.</p><p class="tx">Past readings only. These are your observations, not a measure of proven predictive accuracy.</p>` : '';
     listSheet(
       'Days',
-      ks.length
-        ? `<p>True ${n('yes')}, in part ${n('part')}, not true ${n('no')}.</p>` +
+      ks.length || hasPastReadings
+        ? summary +
             ks
               .map(
                 (k) =>
-                  `<div class="rw"><small>${dm(k)}, ${SAID[S.days[k].v]}</small><b>${esc(S.days[k].said || '')}</b>${S.days[k].line ? `<span>${esc(S.days[k].line)}</span>` : ''}</div>`,
+                  `<div class="rw"><small>${dm(k)}, ${esc(dayNoteLabel(S.days[k]))}${Number.isFinite(S.days[k].oracleRevealedAt) && !reflectionMatches(S.days[k], S.oracles[k]) ? ' · different saved reading' : ''}</small><b>${esc(S.days[k].said || '')}</b>${S.days[k].watch ? `<span>Watch: ${esc(S.days[k].watch)}</span>` : ''}${S.days[k].line ? `<span>${esc(S.days[k].line)}</span>` : ''}</div>`,
               )
               .join('')
         : '',

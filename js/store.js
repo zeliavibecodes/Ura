@@ -51,6 +51,52 @@ const S = { gone: store.get('gone') || {}, life: '', lifeEdited: 0 };
 for (const n of LISTS) S[n] = store.get(n) || {};
 Object.assign(S, store.get('life') || {});
 
+// A reaction to the writing and a report of the forecast are different things.
+// Record both independently; old yes/part/no notes do not establish an event.
+const WATCH_OUTCOME = { yes: 'happened', part: 'partly happened', no: 'did not happen', unsure: 'not sure' };
+const RESONANCE = { yes: 'felt relevant', part: 'partly relevant', no: 'not relevant' };
+const validResonance = v => Object.hasOwn(RESONANCE, v);
+const validWatchOutcome = v => Object.hasOwn(WATCH_OUTCOME, v);
+function dayHasNote(note) {
+  return !!note && (validResonance(note.v) || validWatchOutcome(note.watchOutcome) || (typeof note.line === 'string' && !!note.line.trim()));
+}
+function dayNoteLabel(note) {
+  if (Number.isFinite(note.oracleRevealedAt)) {
+    return [validWatchOutcome(note.watchOutcome) ? WATCH_OUTCOME[note.watchOutcome] : '',
+      validResonance(note.v) ? RESONANCE[note.v] : ''].filter(Boolean).join(' · ') || 'note';
+  }
+  return validResonance(note.v) ? { yes: 'rated true', part: 'rated partly true', no: 'rated not true' }[note.v] : 'note';
+}
+function reflectionMatches(note, reading) {
+  return !!note && !!reading && note.said === reading.headline && note.watch === reading.watch &&
+    Number.isFinite(reading.revealedAt) && note.oracleRevealedAt === reading.revealedAt;
+}
+function reflectionOutcome(note, reading) {
+  return reflectionMatches(note, reading) && validWatchOutcome(note.watchOutcome) ? note.watchOutcome : '';
+}
+function reflectionStats(state, before) {
+  const totals = { yes: 0, part: 0, no: 0, unsure: 0, unrated: 0 };
+  for (const [date, reading] of Object.entries(state.oracles || {})) {
+    // Do not include today's still-unfolding forecast or future dates.
+    if (date >= before) continue;
+    totals[reflectionOutcome(state.days?.[date], reading) || 'unrated']++;
+  }
+  return totals;
+}
+function reflectionEntry(previous, date, reading, fallback, v, outcome, line) {
+  const e = previous || {};
+  const said = e.said || reading?.headline || fallback;
+  const watch = e.watch || (reading?.headline === said ? reading.watch : '');
+  const anchor = e.oracleRevealedAt ?? (reading?.headline === said && reading?.watch === watch ? reading.revealedAt : undefined);
+  const result = { ...e, date, v: validResonance(v) ? v : '', line: String(line || '').trim().slice(0, 280), said };
+  if (watch) result.watch = watch;
+  if (Number.isFinite(anchor)) result.oracleRevealedAt = anchor;
+  // Preserve a snapshot of the rated observation, even if another reveal wins
+  // an offline sync conflict. Only the matching reading is counted in stats.
+  if (watch && Number.isFinite(anchor)) result.watchOutcome = validWatchOutcome(outcome) ? outcome : '';
+  return result;
+}
+
 /* the GitHub key, the relay address and the secret word never leave this device */
 const SET = store.get('settings') || {};
 const saveSet = () => store.set('settings', SET);

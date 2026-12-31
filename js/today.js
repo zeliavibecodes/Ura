@@ -72,13 +72,12 @@ function endMorning() {
 $('#today').addEventListener('click', () => {
   if ($('#today').classList.contains('hush')) endMorning();
 });
-const riteOn = (k) => RITES.filter((r) => r[1] === k && (r[3] !== 'Wheel of the year' || store.get('wheel'))),
-  SAID = { yes: 'true', part: 'true in part', no: 'not true' };
+const riteOn = (k) => RITES.filter((r) => r[1] === k && (r[3] !== 'Wheel of the year' || store.get('wheel')));
 function extras() {
   const e = S.days[sel];
   $('#extra').innerHTML =
-    (e?.v
-      ? `<div class="rw"><small>you said: ${SAID[e.v]}</small>${e.line ? `<b>${esc(e.line)}</b>` : ''}</div>`
+    (dayHasNote(e)
+      ? `<div class="rw"><small>${esc(dayNoteLabel(e))}${Number.isFinite(e.oracleRevealedAt) && !reflectionMatches(e, S.oracles[sel]) ? ' · different saved reading' : ''}</small>${e.line ? `<b>${esc(e.line)}</b>` : ''}</div>`
       : '') + riteOn(sel).map(riteRow).join('');
 }
 function today(from) {
@@ -150,7 +149,7 @@ const fold = (t, h) => `<details class="fo"><summary>${t}</summary>${h}</details
    The old text remains an almanac preview, not a newly generated prediction. */
 const oracleBusy = new Set();
 function oracleCanReveal(k) {
-  return k === TODAY && k === tokyoDay() && !S.oracles[k] && !S.days[k]?.v;
+  return k === TODAY && k === tokyoDay() && !S.oracles[k] && !dayHasNote(S.days[k]);
 }
 function oracleReading(r) {
   return `<p class="qn" style="margin:0 0 12px;color:var(--ink)">${esc(r.headline)}</p>${prose(r.reading)}
@@ -239,11 +238,11 @@ function more() {
     : `<p class="tx">From the original almanac.</p><p class="qn" style="margin:0 0 6px;color:var(--ink)">${esc(say(k))}</p>${old ? prose(old) : ''}`;
   const context = can ? oracleContext(S, k, chOf(k) + 1, getOracleProfile()) : null;
   const contextPreview = context ? fold('Personal context for this reading',
-    `<p class="tx">This is the personal context available to the reader. Older observations may be omitted to keep the prompt within its limit. Your private diary is not sent in full.</p>
+    `<p class="tx">This is the context available to the reader. Older observations may be omitted, and longer profile fields may be shortened on crowded days. Your saved grimoire never changes. Your private diary is not sent in full.</p>
       ${Object.entries(context.personalGrimoire).map(([key, value]) => hd(esc(PROFILE_FIELDS[key].label)) + prose(value)).join('')}
       ${context.profile ? hd('about you') + prose(context.profile) : ''}
       ${context.currentIntention ? hd('chapter intention') + prose(context.currentIntention) : ''}
-      ${context.previousDays.length ? hd('earlier observations') + context.previousDays.map(d => prose([d.date, d.outcome, d.priorHeadline, d.observation].filter(Boolean).join(' · '))).join('') : ''}
+      ${context.previousDays.length ? hd('earlier observations') + context.previousDays.map(d => prose([d.date, d.outcome, d.priorHeadline, d.priorWatch, d.observedOutcome, d.observation].filter(Boolean).join(' · '))).join('') : ''}
       ${context.previousOracles.length ? hd('previous oracle themes') + context.previousOracles.map(d => prose([d.date, d.headline, d.watch].filter(Boolean).join(' · '))).join('') : ''}
       ${!context.profile && !Object.keys(context.personalGrimoire).length ? '<p class="tx">No personal portrait is saved yet. You can add one in Settings.</p>' : ''}`) : '';
   const controls = can ? `<button class="go" id="ask"${pending ? ' disabled' : ''}>${pending ? 'Reading the signs…' : "Reveal today's oracle"}</button>

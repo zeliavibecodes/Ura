@@ -1,8 +1,8 @@
 /* ---------- the one button, and its sheet ---------- */
 function due() {
   const y = shift(TODAY, -1);
-  if (sel === TODAY && hour() < 17 && D[y] && (!quiet(y) || S.oracles[y]) && !S.days[y]?.v) return y;
-  if (sel === TODAY) return S.oracles[sel] || S.days[sel]?.v ? sel : null;
+  if (sel === TODAY && hour() < 17 && D[y] && (!quiet(y) || S.oracles[y]) && !dayHasNote(S.days[y])) return y;
+  if (sel === TODAY) return S.oracles[sel] || dayHasNote(S.days[sel]) ? sel : null;
   return sel < TODAY && (!quiet(sel) || S.oracles[sel]) ? sel : null;
 }
 function pill() {
@@ -11,7 +11,7 @@ function pill() {
     const p = D[sel].ph,
       d = due();
     const q = toClose(),
-      busy = d === TODAY && hour() >= 17 && !S.days[TODAY]?.v;
+      busy = d === TODAY && hour() >= 17 && !dayHasNote(S.days[TODAY]);
     t = $('#today').classList.contains('hush')
       ? ''
       : sel === TODAY && q >= 0 && !busy
@@ -22,7 +22,7 @@ function pill() {
             ? 'banish something'
             : !d
               ? ''
-              : S.days[d]?.v
+              : dayHasNote(S.days[d])
                 ? 'edit note'
                 : d === TODAY
                   ? 'note today'
@@ -43,30 +43,43 @@ $('#pill').onclick = () => {
   else note(due());
 };
 function note(k) {
-  const e = S.days[k] || {},
-    said = e.said || say(k),
-    watch = e.watch || (S.oracles[k]?.headline === said ? S.oracles[k].watch : '');
+  if (!k || k > tokyoDay()) return;
+  const e = S.days[k] || {}, reading = S.oracles[k],
+    initial = reflectionEntry(e, k, reading, say(k), e.v, e.watchOutcome, e.line),
+    { said, watch } = initial,
+    isOracle = !!watch && Number.isFinite(initial.oracleRevealedAt),
+    label = k === TODAY ? 'today' : k === shift(TODAY, -1) ? 'yesterday' : 'that day',
+    options = (items, attr, selected) => items.map(([v, l]) =>
+      `<button type="button" data-${attr}="${v}" aria-pressed="${selected === v}">${l}</button>`).join('');
+  let v = validResonance(e.v) ? e.v : '', outcome = validWatchOutcome(e.watchOutcome) ? e.watchOutcome : '';
+  const legacy = !isOracle;
+  const mismatched = isOracle && !reflectionMatches(initial, reading);
   sheet(
-    `<h2>Was this true ${k === TODAY ? 'today' : k === shift(TODAY, -1) ? 'yesterday' : 'that day'}?</h2><p>${esc(said)}</p>${watch ? hd('watch for') + '<p class="tx">' + esc(watch) + '</p>' : ''}<div class="seg">${[
+    `<h2>${isOracle ? (k === TODAY ? 'Today, in review' : 'Looking back') : `Was this true ${label}?`}</h2><p>${esc(said)}</p>${isOracle ? `${hd('What actually happened?')}<p class="tx">${esc(watch)}</p><div class="seg seg-four" id="watch-rating" role="group" aria-label="Did the predicted observation happen?">${options([['yes', 'Yes'], ['part', 'Partly'], ['no', 'No'], ['unsure', 'Not sure']], 'watch', outcome)}</div>${mismatched ? '<p class="tx">This note belongs to a different saved reading. It will not count towards the current reading’s results.</p>' : ''}${k === tokyoDay() ? '<p class="tx">You can come back at the end of the day if you’re not sure yet.</p>' : ''}${hd('Did the reading feel relevant?')}` : watch ? hd('watch for') + '<p class="tx">' + esc(watch) + '</p>' : ''}<div class="seg" id="resonance-rating" role="group" aria-label="${isOracle ? 'Did the reading feel relevant?' : 'Was this true?'}">${options([
       ['yes', 'Yes'],
       ['part', 'In part'],
       ['no', 'No'],
-    ]
-      .map(([v, l]) => `<button data-v="${v}" aria-pressed="${e.v === v}">${l}</button>`)
-      .join(
-        '',
-      )}</div><textarea id="ln" rows="3" maxlength="280" placeholder="One line about the day (optional)" aria-label="One line about the day">${esc(e.line || '')}</textarea><button class="go" id="ks"${e.v ? '' : ' disabled'}>Keep</button>`,
+    ], 'v', v)}</div><textarea id="ln" rows="3" maxlength="280" placeholder="${isOracle ? 'What actually happened, in your own words (optional)' : 'One line about the day (optional)'}" aria-label="One line about the day">${esc(e.line || '')}</textarea><button class="go" id="ks" disabled>Keep</button>`,
   );
-  let v = e.v;
-  $('.seg').onclick = (x) => {
-    const b = x.target.closest('button');
-    if (!b) return;
-    v = b.dataset.v;
-    $$('.seg button').forEach((y) => y.setAttribute('aria-pressed', y === b));
-    $('#ks').disabled = false;
+  const update = () => { $('#ks').disabled = legacy ? !validResonance(v) : !(validResonance(v) || validWatchOutcome(outcome) || $('#ln').value.trim()); };
+  const select = (id, attr, change) => {
+    const group = $(id);
+    group.onclick = (x) => {
+      const b = x.target.closest('button');
+      if (!b || !group.contains(b)) return;
+      const selected = isOracle && b.getAttribute('aria-pressed') === 'true' ? '' : b.dataset[attr];
+      change(selected);
+      group.querySelectorAll('button').forEach(y => y.setAttribute('aria-pressed', String(y.dataset[attr] === selected)));
+      update();
+    };
   };
+  select('#resonance-rating', 'v', value => { v = value; });
+  if (isOracle) select('#watch-rating', 'watch', value => { outcome = value; });
+  $('#ln').oninput = update;
+  update();
   $('#ks').onclick = () => {
-    put('days', k, { ...e, date: k, v, line: $('#ln').value.trim(), said, ...(watch ? { watch } : {}) });
+    if ($('#ks').disabled) return;
+    put('days', k, reflectionEntry(initial, k, reading, said, v, outcome, $('#ln').value));
     close();
     extras();
     pill();
