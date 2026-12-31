@@ -17,6 +17,34 @@ const store = {
   },
 };
 
+
+// Richer daily context lives on this device, separate from the synced notes.
+// It is exported only in a user-initiated private backup.
+const PROFILE_FIELDS = {
+  identity: { label: 'Who I am', hint: 'Temperament, values, contradictions and interests.', limit: 650 },
+  world: { label: 'My world', hint: 'The people, places and activities that matter to your everyday life.', limit: 650 },
+  rhythms: { label: 'My rhythms', hint: 'Your ordinary week, energy, routines and limits.', limit: 600 },
+  current: { label: 'What matters now', hint: 'Your present projects, intentions and open questions. Update this as life changes.', limit: 800 },
+  preferences: { label: 'Reading preferences', hint: 'What you want from a reading and what to leave out.', limit: 400 },
+};
+function normalizeProfile(raw) {
+  const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  return Object.fromEntries(Object.entries(PROFILE_FIELDS).map(([key, { limit }]) =>
+    [key, typeof source[key] === 'string' ? source[key].trim().slice(0, limit) : '']));
+}
+function getOracleProfile() { return normalizeProfile(store.get('oracle-profile')); }
+function saveOracleProfile(profile) {
+  return store.set('oracle-profile', normalizeProfile(profile));
+}
+function readProfileFile(text) {
+  let data;
+  try { data = JSON.parse(text); } catch {}
+  if (data?.app !== 'ura-profile' || data.version !== 1 || !data.profile || typeof data.profile !== 'object' ||
+      Array.isArray(data.profile) || !Object.keys(PROFILE_FIELDS).some(k => typeof data.profile[k] === 'string'))
+    throw new Error('Choose a Ura personal grimoire JSON file.');
+  return normalizeProfile(data.profile);
+}
+
 /* S holds your entries by list, then by id. `edited` decides which version is newer. */
 const LISTS = ['draws', 'rites', 'days', 'chapters', 'sigils', 'oracles'];
 const S = { gone: store.get('gone') || {}, life: '', lifeEdited: 0 };
@@ -199,7 +227,7 @@ async function connect(key) {
 }
 
 /* ---------- your private file: the almanac, the line about you and your entries ---------- */
-const exportFile = () => JSON.stringify({ app: 'ura', almanac: ALMANAC, notes: notes() });
+const exportFile = () => JSON.stringify({ app: 'ura', almanac: ALMANAC, notes: notes(), oracleProfile: getOracleProfile() });
 function importFile(text) {
   let f;
   try {
@@ -208,6 +236,9 @@ function importFile(text) {
   if (f?.app !== 'ura' || !f.almanac?.D) throw new Error('This is not an Ura file. Choose the one that ends in .json.');
   if (!store.set('almanac', f.almanac)) throw new Error('There is not enough room on this device.');
   take(merge(S, f.notes || {}));
+  if (f.oracleProfile && typeof f.oracleProfile === 'object' && !Array.isArray(f.oracleProfile)) {
+    if (!saveOracleProfile(f.oracleProfile)) throw new Error('Your personal grimoire could not be saved on this device.');
+  }
 }
 
 let tt;

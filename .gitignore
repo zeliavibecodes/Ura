@@ -3,6 +3,9 @@ Ura private*.json
 ura-almanac.json
 ura-notes.json
 ura-oracles.json
+ura-profile.json
+Ura personal grimoire*.json
+Ura seven-day oracle preview*
 node_modules
 .vercel
 .env*

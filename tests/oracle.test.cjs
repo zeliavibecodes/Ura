@@ -6,8 +6,9 @@ const path = require('node:path');
 
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 function sandbox() {
+  const storage = new Map();
   const context = vm.createContext({ console, Date, JSON, Intl, setTimeout, clearTimeout, setInterval() {},
-    localStorage: { getItem: () => null, setItem: () => {} },
+    localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v) },
     navigator: { onLine: true }, addEventListener() {},
     document: { addEventListener() {} }, $: () => ({}),
     ALMANAC: null,
@@ -112,7 +113,7 @@ test('keeper guards Today, preserves first reveal, and stores only parsed result
   assert.equal(ev('oracleCanReveal(TODAY)'), true);
   assert.equal(ev('oracleCanReveal("2027-01-04")'), false);
   const stored = call(ev, 'keepOracle', '2027-01-03', JSON.stringify(sample), e, 'manual');
-  assert.equal(stored.version, 1);
+  assert.equal(stored.version, 2);
   assert.equal(stored.source, 'manual');
   assert.ok(stored.revealedAt > 0);
   assert.equal(ev('oracleCanReveal(TODAY)'), false);
@@ -145,4 +146,58 @@ test('sync puts readings in a separate Gist file compatible with old clients', a
   const notes = JSON.parse(patch.files['ura-notes.json'].content);
   assert.equal(notes.oracles, undefined);
   assert.equal(notes.life, 'Synthetic profile');
+});
+
+test('evidence retains placements, distinguishes contact lifecycle, and limits lunar crowding', () => {
+  const ev = sandbox();
+  const a = { ...fixture, NAT:[5,40,65,95,125,150,220], SEALS:{ '2027-01-03':[15,190,50,70,100,150,220,0,0,0,0,0,0,0,20,285] } };
+  const contacts = [
+    ['Moon','trine','Mars',0.1],['Moon','square','Venus',0.2],['Moon','sextile','Mercury',0.3],
+    ['Sun','square','Mars',0.4],['Mercury','opposite','Mercury',0.8],['Saturn','square','Sun',0.1]];
+  a.D = { '2027-01-02':{hits:[contacts[3], contacts[5]]}, '2027-01-03':{...fixture.D['2027-01-03'], hits:contacts, ph:null},
+    '2027-01-04':{hits:[contacts[3],contacts[4]]}};
+  const r = call(ev,'oracleEvidence',a,'2027-01-03');
+  assert.equal(r.filter(s=>s.moving==='Moon').length,2);
+  const sun=r.find(s=>s.moving==='Sun');
+  assert.equal(sun.listedRun,'continuing');
+  assert.equal(sun.movingPlacement.sign,'Aries');
+  assert.equal(sun.natalPlacement.sign,'Leo');
+  assert.equal(sun.natalPlacement.wholeSignHouse,5);
+  const echo=r.find(s=>s.id==='echo-mars');
+  assert.ok(echo.linkedSignals.includes(sun.id));
+  const moon=r.find(s=>s.id==='moon');
+  assert.equal(moon.phase,'near last quarter');
+  assert.equal(call(ev,'oracleSign',30,true),null);
+  assert.equal(call(ev,'oracleLunarPhase',[...Array(15).fill(0),10],'new').exactPhaseDay,true);
+  const valid={...sample,evidenceIds:[echo.id,sun.id]};
+  assert.deepEqual(call(ev,'parseOracle',JSON.stringify(valid),r),valid);
+  assert.throws(()=>call(ev,'parseOracle',JSON.stringify({...sample,evidenceIds:[echo.id]}),r),/complete reading/);
+});
+
+test('profile import is deliberate, structured, locally stored and absent from synced notes', () => {
+  const ev=sandbox();
+  const portrait={identity:'Enjoys making things.',world:'Has a busy household.',rhythms:'Likes a quiet morning.',current:'Working on a story.',preferences:'Use direct English.'};
+  const imported=call(ev,'readProfileFile',JSON.stringify({app:'ura-profile',version:1,profile:portrait}));
+  assert.deepEqual(imported,portrait);
+  assert.equal(ev('getOracleProfile().identity'),'');
+  assert.equal(ev('saveOracleProfile('+JSON.stringify(imported)+')'),true);
+  assert.equal(ev('getOracleProfile().identity'),portrait.identity);
+  assert.deepEqual(JSON.parse(ev('exportFile()')).oracleProfile,portrait);
+  assert.equal(ev('notes().oracleProfile'),undefined);
+  const c=call(ev,'oracleContext',{life:'Legacy profile.'},'2027-01-03',1,{...portrait,world:'A pet died. Sensitive context.'});
+  assert.equal(c.profile,'');
+  assert.equal(c.personalGrimoire.identity,portrait.identity);
+  assert.equal(c.personalGrimoire.world,undefined);
+  assert.throws(()=>call(ev,'readProfileFile',JSON.stringify({app:'ura',almanac:{}})),/grimoire JSON/);
+});
+
+test('maximal typical profile and history fit the relay with oldest notes removed first', () => {
+  const ev=sandbox();
+  const e=call(ev,'oracleEvidence',fixture,'2027-01-03');
+  const portrait=ev('normalizeProfile(Object.fromEntries(Object.keys(PROFILE_FIELDS).map(k=>[k,"x".repeat(3000)])))');
+  const large={profile:'',personalGrimoire:portrait,currentIntention:'x'.repeat(500),previousDays:Array.from({length:8},(_,i)=>({date:'2026-12-'+(10+i),outcome:'no',observation:'x'.repeat(180),priorHeadline:'y'.repeat(150)})),previousOracles:Array.from({length:5},(_,i)=>({date:'2026-12-'+(10+i),headline:'x'.repeat(150),watch:'y'.repeat(180)}))};
+  const p=ev('oraclePrompt("2027-01-03",'+JSON.stringify(e)+','+JSON.stringify(large)+')');
+  assert.ok(p.length<=13700);
+  assert.match(p,/"weekday":"Sunday"/);
+  assert.match(p,/personalGrimoire/);
 });

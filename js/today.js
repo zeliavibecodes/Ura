@@ -199,7 +199,9 @@ async function copyOracle(k, prompt, evidence) {
 async function revealOracle(k, evidence, manual = false) {
   if (!oracleCanReveal(k) || oracleBusy.has(k)) return;
   if (!evidence.length) return toast('There is no almanac evidence for this day.');
-  const prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1));
+  let prompt;
+  try { prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1, getOracleProfile())); }
+  catch (e) { return toast(e.message); }
   if (manual || !SET.relay || !SET.word) return copyOracle(k, prompt, evidence);
   oracleBusy.add(k);
   if (oracleSheetActive(k)) {
@@ -235,9 +237,18 @@ function more() {
     : can ? '<p class="tx">Take a breath. Your reading will be kept for today, just as it is revealed.</p>'
     : oracleCanReveal(k) ? '<p class="tx">There is not enough almanac evidence for a reading today.</p>'
     : `<p class="tx">From the original almanac.</p><p class="qn" style="margin:0 0 6px;color:var(--ink)">${esc(say(k))}</p>${old ? prose(old) : ''}`;
+  const context = can ? oracleContext(S, k, chOf(k) + 1, getOracleProfile()) : null;
+  const contextPreview = context ? fold('Personal context for this reading',
+    `<p class="tx">This is the personal context available to the reader. Older observations may be omitted to keep the prompt within its limit. Your private diary is not sent in full.</p>
+      ${Object.entries(context.personalGrimoire).map(([key, value]) => hd(esc(PROFILE_FIELDS[key].label)) + prose(value)).join('')}
+      ${context.profile ? hd('about you') + prose(context.profile) : ''}
+      ${context.currentIntention ? hd('chapter intention') + prose(context.currentIntention) : ''}
+      ${context.previousDays.length ? hd('earlier observations') + context.previousDays.map(d => prose([d.date, d.outcome, d.priorHeadline, d.observation].filter(Boolean).join(' · '))).join('') : ''}
+      ${context.previousOracles.length ? hd('previous oracle themes') + context.previousOracles.map(d => prose([d.date, d.headline, d.watch].filter(Boolean).join(' · '))).join('') : ''}
+      ${!context.profile && !Object.keys(context.personalGrimoire).length ? '<p class="tx">No personal portrait is saved yet. You can add one in Settings.</p>' : ''}`) : '';
   const controls = can ? `<button class="go" id="ask"${pending ? ' disabled' : ''}>${pending ? 'Reading the signs…' : "Reveal today's oracle"}</button>
     <button class="txt" id="oracle-manual" ${pending || !(SET.relay && SET.word) ? 'hidden' : ''}>Use ChatGPT directly</button>` : '';
-  sheet(`<h2>${k === TODAY ? 'Today' : long(k)}</h2><div id="rd" data-oracle-day="${esc(k)}">${reading}</div>${controls}<div style="height:22px"></div>
+  sheet(`<h2>${k === TODAY ? 'Today' : long(k)}</h2><div id="rd" data-oracle-day="${esc(k)}">${reading}</div>${controls}<div style="height:22px"></div>${contextPreview}
  ${fold(
    'The sky',
    `${EC[k] ? `<p class="tx"><b>${esc(EC[k][0])}.</b> ${esc(EC[k][1])}</p>` : ''}${slow.map((a) => `<p class="tx"><b>${esc(a.p)} and your ${esc(a.n === 'rising' ? 'rising sign' : a.n === a.p ? 'birth ' + a.n : a.n)}, until ${fmt(a.b, { day: 'numeric', month: 'long' })}.</b> ${esc(SLOW[a.p + '-' + a.n] || '')}</p>`).join('')}${hits(

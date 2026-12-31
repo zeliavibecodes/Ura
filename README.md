@@ -6,7 +6,9 @@ Open https://zeliavibecodes.github.io/Ura/ in Safari, then Share › Add to Home
 
 ## Daily oracle (development)
 
-The daily oracle reads ranked evidence from the existing almanac and interprets it in a direct personal voice. It can be revealed once per Tokyo date and is then kept with the private notes (including in backups and a separate Gist file, when sync is connected). It is available by relay or the existing copy/paste workflow. The legacy calendar remains a preview for other dates. The initial implementation has not yet been reviewed with a real private almanac; symbolic interpretations are not scientifically reliable forecasts.
+The daily oracle reads ranked evidence from the existing almanac and interprets it in a direct personal voice. It can be revealed once per Tokyo date and is then kept with the private notes (including in backups and a separate Gist file, when sync is connected). It is available by relay or the existing copy/paste workflow. The legacy calendar remains a preview for other dates. The reading engine has been exercised privately against a real almanac and its Western astronomical foundations have been cross-checked; timing and calendrical details still need further validation. Symbolic interpretations are not scientifically reliable forecasts.
+
+In **Settings → Personal grimoire**, you can edit an identity, world, rhythms, current intentions and reading preferences. Import a separate `ura-profile` JSON (version 1) as a draft and tap Save only after reviewing it. This richer context stays on the device and in user-initiated private backups, never in the GitHub Gist; relevant fields are included in the daily reading prompt. You can inspect available personal context before a reveal. The original About you setting still serves the other readings until their redesign.
 
 See [BACKLOG.md](BACKLOG.md) for the release plan. Run `node --test tests/*.test.cjs` for synthetic tests. The optional `node tests/browser-smoke.cjs` uses Playwright and Chromium; set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`.
 

@@ -47,6 +47,9 @@ function settings() {
     ${hd('about you')}
     <p class="tx">ChatGPT reads this before it writes.</p>
     <textarea id="lf" rows="4" maxlength="600" aria-label="About you">${esc(S.life)}</textarea>
+    ${hd('personal grimoire')}
+    <p class="tx">A deeper, editable portrait for the daily oracle. Kept on this device, included in your private backup, and used only when you request a reading.</p>
+    <button class="go qt" id="profile-open">Edit personal grimoire</button>
     ${hd('sync')}
     ${
       SET.gist
@@ -95,6 +98,7 @@ function settings() {
         : 'ChatGPT is connected',
     );
   };
+  $('#profile-open').onclick = () => profileSheet();
   $('#lf').onchange = () => { setLife($('#lf').value.trim()); toast('Saved'); };
   const run = async (b, f) => {
     const old = b.textContent;
@@ -124,4 +128,40 @@ function settings() {
     };
   $('#fs').onclick = saveFile;
   $('#fo').onclick = () => pickFile(() => location.reload(), toast);
+}
+
+/* A profile import is a draft: it replaces nothing until the owner taps Save. */
+function profileSheet(draft = getOracleProfile()) {
+  sheet(`<h2>Personal grimoire</h2><p class="tx">Tell Ura what is true about your life, not what you think a witch should say. You can change any part of this.</p>
+    <p class="tx">This portrait stays on this device and in private backup files, not in GitHub sync. Relevant portions are included in the prompt whenever you reveal a daily reading (including when you choose to copy it into ChatGPT). Leave out anything you do not want to share with the reading model.</p>
+    ${Object.entries(PROFILE_FIELDS).map(([key, f]) => `<label class="hd" for="profile-${key}">${esc(f.label)}</label><p class="tx">${esc(f.hint)}</p><textarea id="profile-${key}" rows="4" maxlength="${f.limit}" aria-label="${esc(f.label)}">${esc(draft[key])}</textarea>`).join('')}
+    <button class="go" id="profile-save">Save grimoire</button>
+    <button class="txt" id="profile-import">Open a grimoire file</button>
+    <button class="txt" id="profile-back">Back to settings</button>`);
+  $('#profile-save').onclick = () => {
+    const v = Object.fromEntries(Object.keys(PROFILE_FIELDS).map(k => [k, $('#profile-' + k).value]));
+    if (!saveOracleProfile(v)) return toast('There is not enough room on this device.');
+    toast('Personal grimoire saved');
+    settings();
+  };
+  $('#profile-import').onclick = () => {
+    const field = document.createElement('input'), original = $('#profile-save');
+    field.type = 'file'; field.accept = '.json,application/json'; field.style.display = 'none';
+    document.body.append(field);
+    field.onchange = async () => {
+      try {
+        const file = field.files?.[0];
+        if (!file) return;
+        const incoming = readProfileFile(await file.text());
+        if (original.isConnected) {
+          profileSheet(incoming);
+          toast('Review the imported portrait, then save it');
+        }
+      } catch (e) { toast(e.message); }
+      finally { field.remove(); }
+    };
+    field.addEventListener('cancel', () => field.remove(), { once: true });
+    field.click();
+  };
+  $('#profile-back').onclick = settings;
 }

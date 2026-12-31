@@ -5,7 +5,7 @@ Plain HTML, CSS and JavaScript. No framework and no build step. The scripts shar
 ## Never commit
 
 - Anything from `Ura private.json`: birth details, chart, pillars, messages, chapters, diary entries.
-- Keys, the relay's secret word, or names of people.
+- Keys, the relay's secret word, real profile files, private reading samples, or names of people.
 
 ## Design
 
