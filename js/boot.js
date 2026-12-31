@@ -3,6 +3,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const RELEASE = 'oracle-4';
 
 let ALMANAC = null;
 try {
@@ -33,7 +34,7 @@ $(ALMANAC ? '#app' : '#hello').hidden = false;
 /* in order, one after the other: each file can use what the earlier ones define */
 for (const src of [...ALWAYS, ...(ALMANAC ? APP : ['js/hello.js'])]) {
   const s = document.createElement('script');
-  s.src = src;
+  s.src = src + '?v=' + RELEASE;
   s.async = false;
   document.body.append(s);
 }

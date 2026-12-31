@@ -189,6 +189,7 @@ async function copyOracle(k, prompt, evidence) {
     <button class="txt" id="oracle-cancel">Cancel</button>`;
   $('#ask').hidden = true;
   $('#oracle-manual').hidden = true;
+  if ($('#oracle-situation')) $('#oracle-situation').disabled = true;
   $('#oracle-keep').onclick = () => {
     try { keepOracle(k, $('#oracle-paste').value, evidence, 'manual'); }
     catch (e) { toast(e.message); }
@@ -199,7 +200,12 @@ async function revealOracle(k, evidence, manual = false) {
   if (!oracleCanReveal(k) || oracleBusy.has(k)) return;
   if (!evidence.length) return toast('There is no almanac evidence for this day.');
   let prompt;
-  try { prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1, getOracleProfile())); }
+  try {
+    const known = getOracleSituation(k);
+    const entered = $('#oracle-situation')?.value?.trim() ?? known;
+    if (entered !== known && !saveOracleSituation(k, entered)) throw new Error('The current context could not be saved on this device.');
+    prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1, getOracleProfile(), getOracleSituation(k)));
+  }
   catch (e) { return toast(e.message); }
   if (manual || !SET.relay || !SET.word) return copyOracle(k, prompt, evidence);
   oracleBusy.add(k);
@@ -207,6 +213,7 @@ async function revealOracle(k, evidence, manual = false) {
     $('#ask').disabled = true;
     $('#ask').textContent = 'Reading the signs…';
     $('#oracle-manual').hidden = true;
+    if ($('#oracle-situation')) $('#oracle-situation').disabled = true;
   }
   try {
     let raw = await chatgpt(prompt);
@@ -236,9 +243,12 @@ function more() {
     : can ? '<p class="tx">Take a breath. Your reading will be kept for today, just as it is revealed.</p>'
     : oracleCanReveal(k) ? '<p class="tx">There is not enough almanac evidence for a reading today.</p>'
     : `<p class="tx">From the original almanac.</p><p class="qn" style="margin:0 0 6px;color:var(--ink)">${esc(say(k))}</p>${old ? prose(old) : ''}`;
-  const context = can ? oracleContext(S, k, chOf(k) + 1, getOracleProfile()) : null;
+  const context = can ? oracleContext(S, k, chOf(k) + 1, getOracleProfile(), getOracleSituation(k)) : null;
   const contextPreview = context ? fold('Personal context for this reading',
-    `<p class="tx">This is the context available to the reader. Older observations may be omitted, and longer profile fields may be shortened on crowded days. Your saved grimoire never changes. Your private diary is not sent in full.</p>
+    `<label class="hd" for="oracle-situation">What's happening right now? (optional)</label>
+      <textarea id="oracle-situation" maxlength="280" rows="3" placeholder="e.g. On holiday, busy at home, or going through a difficult week" aria-label="Current situation for readings"${pending ? ' disabled' : ''}>${esc(context.knownSituation)}</textarea>
+      <p class="tx">If you change this, revealing a reading keeps the context on this device for seven days and includes it in readings you request during that time. Clear it to stop using it. Keep it general, without sensitive details.</p>
+      <p class="tx">This is the context available to the reader. Older observations may be omitted, and longer profile fields may be shortened on crowded days. Your saved grimoire never changes. Your private diary is not sent in full.</p>
       ${Object.entries(context.personalGrimoire).map(([key, value]) => hd(esc(PROFILE_FIELDS[key].label)) + prose(value)).join('')}
       ${context.profile ? hd('about you') + prose(context.profile) : ''}
       ${context.currentIntention ? hd('chapter intention') + prose(context.currentIntention) : ''}

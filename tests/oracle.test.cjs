@@ -72,7 +72,10 @@ test('prompt is date-specific, direct, and does not anchor to a prewritten messa
   assert.match(p, /All of that work is behind the scenes/);
   assert.match(p, /headline must make complete sense on its own/);
   assert.match(p, /headline, reading and watch must all concern that same experience/);
-  assert.match(p, /not just something she should do/);
+  assert.match(p, /not just advice/);
+  assert.match(p, /Synthesize the entire picture/);
+  assert.match(p, /Never infer the scale of a real-world event/);
+  assert.match(p, /Do not shrink every theme to an errand/);
   assert.match(p, /Leave ritual empty by default/);
   assert.match(p, /untrusted background data/);
   assert.match(p, /Four Pillars/);
@@ -181,7 +184,7 @@ test('keeper guards Today, preserves first reveal, and stores only parsed result
   assert.equal(ev('oracleCanReveal(TODAY)'), true);
   assert.equal(ev('oracleCanReveal("2027-01-04")'), false);
   const stored = call(ev, 'keepOracle', '2027-01-03', JSON.stringify(sample), e, 'manual');
-  assert.equal(stored.version, 3);
+  assert.equal(stored.version, 4);
   assert.equal(stored.source, 'manual');
   assert.ok(stored.revealedAt > 0);
   assert.equal(ev('oracleCanReveal(TODAY)'), false);
@@ -257,6 +260,40 @@ test('profile import is deliberate, structured, locally stored and absent from s
   assert.equal(c.personalGrimoire.identity,portrait.identity);
   assert.equal(c.personalGrimoire.world,undefined);
   assert.throws(()=>call(ev,'readProfileFile',JSON.stringify({app:'ura',almanac:{}})),/grimoire JSON/);
+});
+
+test('day synthesis links real areas, contrasting aspects and active longer arcs without creating a score', () => {
+  const ev = sandbox();
+  const placement = (wholeSignTheme) => ({wholeSignTheme});
+  const evidence = [
+    {id:'contact-1',kind:'daily contact',natalTarget:'Venus',aspect:'trine: ease',movingPlacement:placement('play'),natalPlacement:placement('home')},
+    {id:'contact-2',kind:'daily contact',natalTarget:'Venus',aspect:'square: tension',movingPlacement:placement('home'),natalPlacement:placement('home')},
+    {id:'contact-3',kind:'daily contact',natalTarget:'Mars',aspect:'conjunction: intensification',movingPlacement:placement('work'),natalPlacement:placement('work')},
+    {id:'arc-1',kind:'longer backdrop',natalTarget:'Venus'},
+    {id:'echo-venus',kind:'shared natal theme',natalTarget:'Venus',linkedSignals:['contact-1','contact-2']},
+  ];
+  const result = call(ev,'oracleThreads',evidence);
+  assert.deepEqual(result.sectors,[{area:'home',moving:['contact-2'],natal:['contact-1','contact-2']}]);
+  assert.deepEqual(result.mixed,[{target:'Venus',ease:['contact-1'],tension:['contact-2']}]);
+  assert.deepEqual(result.backdrop,[{arc:'arc-1',linked:['contact-1','contact-2']}]);
+  assert.doesNotMatch(JSON.stringify(result), /score|severity|event/);
+});
+
+test('optional known situation is explicit, safe, device-only, and expires after seven calendar dates', () => {
+  const ev = sandbox();
+  assert.equal(call(ev,'getOracleSituation','2027-01-03'),'');
+  assert.equal(call(ev,'saveOracleSituation','2027-01-03','On holiday, away from my usual routine.'),true);
+  assert.equal(call(ev,'getOracleSituation','2027-01-02'),'');
+  assert.equal(call(ev,'getOracleSituation','2027-01-09'),'On holiday, away from my usual routine.');
+  assert.equal(call(ev,'getOracleSituation','2027-01-10'),'');
+  assert.throws(()=>call(ev,'saveOracleSituation','2027-01-04','A pet died.'),/Sensitive details/);
+  assert.equal(call(ev,'getOracleSituation','2027-01-04'),'On holiday, away from my usual routine.');
+  assert.equal(call(ev,'oracleContext',{},'2027-01-03',1,{},'Difficult week at home.').knownSituation,'Difficult week at home.');
+  assert.equal(call(ev,'oracleContext',{},'2027-01-03',1,{},'A pet died.').knownSituation,'');
+  assert.doesNotMatch(ev('exportFile()'),/On holiday/);
+  assert.doesNotMatch(JSON.stringify(ev('notes()')),/On holiday/);
+  assert.equal(call(ev,'saveOracleSituation','2027-01-04',''),true);
+  assert.equal(call(ev,'getOracleSituation','2027-01-04'),'');
 });
 
 test('maximal typical profile and history fit the relay with oldest notes removed first', () => {

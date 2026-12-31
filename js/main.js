@@ -47,3 +47,13 @@ function refresh() {
 }
 tab('today', true);
 sync().catch(() => {});
+
+// A home-screen app may stay suspended across midnight. Reload only when it
+// is visible and idle, so a new Tokyo day can be revealed without disturbing
+// an unfinished note, manual prompt, or an in-flight reading.
+function oracleDayRollover() {
+  if (!document.hidden && tokyoDay() !== TK && $('#sheet').hidden && !oracleBusy.size && !busy) location.reload();
+}
+document.addEventListener('visibilitychange', oracleDayRollover);
+addEventListener('pageshow', oracleDayRollover);
+setInterval(oracleDayRollover, 60000);

@@ -65,11 +65,15 @@ const server = http.createServer(async (req, res) => {
     await page.goto(origin);
     await page.locator('#msg').getByText('waiting.', {exact: true}).waitFor();
     await page.locator('#line').click();
+    await page.getByText('Personal context for this reading', {exact: true}).click();
+    await page.locator('#oracle-situation').fill('Away from my usual routine.');
     await page.locator('#ask').click();
     await page.locator('#rd').getByText(reading.headline, {exact: true}).waitFor();
     assert.equal(relayCalls, 2, 'malformed structured reply is repaired only once');
     assert.ok(prompts.every(p => !p.includes('Legacy-only fixture sentence.')));
     assert.match(prompts[0], /Enjoys creative work/);
+    assert.match(prompts[0], /"knownSituation":"Away from my usual routine\."/);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('ura-oracle-situation')).text), 'Away from my usual routine.');
     assert.equal(await page.locator('#ask').count(), 0, 'revealed reading cannot be regenerated');
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ura-oracles')));
     assert.equal(stored[date].headline, reading.headline);
