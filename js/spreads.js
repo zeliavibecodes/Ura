@@ -254,7 +254,7 @@ function coins(q, cx) {
       }),
     );
     if (!$('#hx')) return;
-    l.push(6 + c[0] + c[1] + c[2]);
+    l.push(ichingCoinValue(c));
     const i = document.createElement('i'),
       v = l.at(-1);
     i.className = (v % 2 ? '' : 'yin') + (v === 6 || v === 9 ? ' mv' : '');
@@ -286,7 +286,7 @@ function draws(k) {
     head = `${long(dayOfDraw(k))}. ${s.n}.`;
   const hexa =
     ci &&
-    `<div class="hex">${linesOf(c.lines)}<div><b>${ci.h + 1}. ${HX[ci.h][0]}</b><p class="tx">${HX[ci.h][1]}.${ci.to >= 0 ? ` It is changing into ${ci.to + 1}, ${HX[ci.to][0]}: ${HX[ci.to][1].toLowerCase()}.` : ''}</p></div></div>`;
+    `<div class="hex">${linesOf(c.lines)}<div><b>${ci.h + 1}. ${HX[ci.h][0]}</b><p class="tx">${ci.mv.length ? 'Changing ' + (ci.mv.length === 1 ? 'line ' : 'lines ') + ci.mv.join(', ') : 'No changing lines'}</p></div></div>${ci.to >= 0 ? `<div class="hex" style="margin-top:18px">${linesOf(ichingChanged(c.lines))}<div><b>${ci.to + 1}. ${HX[ci.to][0]}</b><p class="tx">Relating hexagram</p></div></div>` : ''}`;
   sheet(`<h2>${esc(c.q || (s.coins ? 'Your hexagram' : N === 1 ? 'Your card' : 'Your cards'))}</h2><p id="ht" aria-live="polite">${all ? head : N === 1 ? 'Turn your card.' : 'Turn your cards.'}</p>${
     N
       ? `<div class="sprd${N === 1 ? ' solo' : few ? ' few' : ''}">${table(s, (p) => {
@@ -296,7 +296,7 @@ function draws(k) {
       : hexa
   }
  <div id="rest"${all ? '' : ' hidden'}><div id="rd" style="margin-top:18px">${c.text ? prose(c.text) : ''}</div><button class="go" id="ask">${c.text ? 'Write it again' : s.coins ? 'Read my hexagram' : N === 1 ? 'Read my card' : 'Read my cards'}</button>
- ${c.cards.map(([i, r], p) => `${hd((few ? '' : p + 1 + '. ') + s.p[p].toLowerCase())}<p class="tx"><b>${nm(i, r)}.</b> ${mean(i, r)}</p><p class="lk">${card(i).look}</p>`).join('')}${N && ci ? hd('i ching') + hexa : ''}<button class="txt" id="nw">New reading</button><button class="txt" id="rm">Remove this one</button></div>`);
+ ${c.cards.map(([i, r], p) => `${hd((few ? '' : p + 1 + '. ') + s.p[p].toLowerCase())}<p class="tx"><b>${nm(i, r)}.</b> ${mean(i, r)}</p><p class="lk">${card(i).look}</p>`).join('')}${N && ci ? hd('i ching') + hexa : ''}${ci && s.coins ? ichingSourcePanel(c) : ''}<button class="txt" id="nw">New reading</button><button class="txt" id="rm">Remove this one</button></div>`);
   if (N)
     $('.sprd').onclick = (e) => {
       const b = e.target.closest('[data-card]');
@@ -325,15 +325,16 @@ function draws(k) {
   $('#ask').onclick = () => {
     const draw = S.draws[k];
     const isTarot = !s.coins && !draw.lines;
+    const isIChing = !!s.coins && !!draw.lines && !draw.cards.length;
     let prompt;
     try {
       prompt = isTarot
         ? tarotPrompt({ ...draw, spread: draw.spread || 'way' }, s, store.get('oracle-profile'), S.life, tarotHistory(S.draws, k, draw))
-        : drawn(k);
+        : isIChing ? ichingPrompt(draw, store.get('oracle-profile'), S.life) : drawn(k);
     } catch (e) { return toast(e.message || 'The spread could not be read.'); }
     compose($('#ask'), $('#rd'), prompt, (t) => put('draws', k, { ...S.draws[k], text: t,
-      ...(isTarot ? { readerVersion: TAROT_VERSION } : {}) }),
-      isTarot ? (t) => tarotFaults(draw, t) : cardFaults(k), isTarot);
+      ...(isTarot ? { readerVersion: TAROT_VERSION } : isIChing ? { ichingReaderVersion: ICHING_VERSION } : {}) }),
+      isTarot ? (t) => tarotFaults(draw, t) : isIChing ? (t) => ichingFaults(draw, t) : cardFaults(k), isTarot || isIChing);
   };
   sure($('#rm'), () => {
     put('draws', k, null);

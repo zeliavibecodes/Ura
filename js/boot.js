@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const RELEASE = 'tarot-2';
+const RELEASE = 'iching-1';
 
 let ALMANAC = null;
 try {
@@ -13,6 +13,7 @@ try {
 const ALWAYS = ['js/store.js', 'js/settings.js'];
 const APP = [
   'data/tarot.js',
+  'data/iching.js',
   'data/rites.js',
   'js/base.js',
   'js/seal.js',
@@ -22,6 +23,7 @@ const APP = [
   'js/prompts.js',
   'js/oracle.js',
   'js/tarot.js',
+  'js/iching.js',
   'js/write.js',
   'js/chapters.js',
   'js/grimoire.js',

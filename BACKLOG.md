@@ -26,11 +26,19 @@ The goal is an observant, symbolically literate personal oracle: the magic comes
 
 ## Tarot and I Ching (after daily review)
 
-- [ ] T01 — Audit spread selection, shuffle/randomness, reversals, card/hexagram data and position-aware interpretation. Tarot shuffle, orientation and position audit complete; independent I Ching/classical text and full deck data audit remain.
+- [ ] T01 — Audit spread selection, shuffle/randomness, reversals, card/hexagram data and position-aware interpretation. Tarot shuffle, orientation and position audit complete; I Ching casting/numbering and source coverage audited; full philological and tarot deck data audit remain.
 - [x] T02 — Build a distinct tarot reader prompt: answer the question directly, read imagery, tension, elemental/suit and positional relationships, avoid treating card meanings as a dictionary. Distinguish interpretation from factual assertions about other people.
 - [x] T03 — Retrieve relevant private grimoire context and earlier readings, with the same tender-data boundary and opt-in. Prior question/context only; no prior generated claims. Shared editable grimoire replaces About you; legacy data retained.
 - [ ] T04 — Evaluate representative spreads and questions with the owner, including contradictory cards and uncertain outcomes. First three-card reading and traditional-meaning comparison reviewed and approved. Added a symbol-first interpretation check: context can personalize the meaning but cannot change the core meaning or soften difficult cards into generic advice. Continue by ordinary use; no mandatory ratings.
 - [ ] T05 — Review rituals/sigils/chapters so the visual symbolism and reflective loop reinforce the experience without unnecessary interface changes.
+
+## I Ching
+
+- [x] I01 — Audit three-coin casting, line order, polarity, King Wen numbering, trigram mapping and transformation. Preserve existing casts; exhaustive tests over 4,096 casts.
+- [x] I02 — Embed 64 classical Judgments, 384 line statements, two all-changing statements, traditional Images and commentary with source attribution; Chinese and Legge public-domain English. Verify structure, not every transcription character.
+- [x] I03 — Separate source-first prompt; distinguish no change, multiple changes, special all-changing texts, and conditional relating figure. Use shared private grimoire without old generated claims. Plain conversational interpretation; basic cast and format validation in both manual and optional relay paths.
+- [x] I04 — Show the two actual figures and optional classical reference text; no extra steps in the normal ritual.
+- [ ] I05 — Review representative real questions and actual mobile/manual experience, particularly conflicting lines and no-change casts; refine through ordinary use.
 
 ## Release gates
 

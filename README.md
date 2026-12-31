@@ -16,6 +16,8 @@ The daily reading now synthesizes overlapping life areas, contrasting aspects, a
 
 In **Settings → Personal grimoire**, you can edit an identity, world, rhythms, current intentions and reading preferences. Import a separate `ura-profile` JSON (version 1) as a draft and tap Save only after reviewing it. This richer context stays on the device and in user-initiated private backups, never in the GitHub Gist; relevant non-sensitive fields are included in reading prompts. The old About you text remains in legacy backups and sync as a fallback only when no portrait has been saved; review the migration draft in Settings. Tarot uses a fixed shuffled deck with the original 25% reversal probability and position-aware interpretations. Earlier related questions are included only if selected for that draw; generated interpretations are not fed back as facts. Existing spreads and saved readings are unchanged.
 
+I Ching now uses the received Zhou Yi classical text and James Legge’s public-domain 1882 translation, with traditional Images, actual changing statements, and the relating figure. It interprets the primary situation and all moving lines, using the special statements for all-changing Heaven and Earth. The relating figure is conditional, not an inevitable prediction. Open Classical text under a cast to inspect the historical source; see [text attribution and limitations](data/ICHING-SOURCES.md). The coin ritual and existing readings are preserved.
+
 See [BACKLOG.md](BACKLOG.md) for the release plan. Run `node --test tests/*.test.cjs` for synthetic tests. The optional `node tests/browser-smoke.cjs` uses Playwright and Chromium; set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`.
 
 ## Your private file
