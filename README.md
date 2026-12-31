@@ -28,7 +28,13 @@ This repository is public, so it holds only the app. The birth chart, the calend
 
 In Settings › Sync, a GitHub key with the `gist` permission (the one used for Yomu and Hibi works) keeps everything in a secret Gist, so other devices get it too. A secret Gist is not listed anywhere, but anyone who has its address can read it.
 
-## ChatGPT
+## Ura inside Claude
+
+The same code also runs as a private page inside Claude, where Claude writes the readings as part of the Claude plan. There is no key and no separate bill. Entries are kept in the owner's Claude account instead of the Gist, so the two versions do not sync with each other; Settings › Backup moves everything across with one file.
+
+`python3 tools/claude.py "Ura private.json" ../ura-claude/index.html` builds that page from this repository. It contains the private almanac, so it must never be committed.
+
+## ChatGPT (website only)
 
 Without any setup, Ura copies each question; paste it into ChatGPT and paste the answer back.
 
@@ -51,6 +57,7 @@ The model is `gpt-6.1-terra`. To change it, add `OPENAI_MODEL` in Vercel and red
 | `js/today.js`, `js/chapters.js`, `js/grimoire.js` | The three tabs |
 | `js/spreads.js`, `js/banish.js` | Card and coin readings; the paper that folds and burns |
 | `js/prompts.js`, `js/write.js` | Legacy chapter and I Ching prompts, checks, and manual/relay writing |
+| `js/claude.js`, `tools/claude.py` | The version inside Claude: asking Claude, saving to the account, building the page |
 | `js/tarot.js` | Fixed shuffle, tarot evidence, personal context, interpretation and validation |
 | `js/oracle.js` | Ranked daily evidence, personal context, oracle prompt and validation |
 | `js/seal.js`, `js/grid.js` | The drawing of the day and the moving lines behind the page |

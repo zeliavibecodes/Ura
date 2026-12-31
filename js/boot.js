@@ -3,12 +3,14 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const RELEASE = 'chapter-1';
+const RELEASE = 'claude-1';
 
 let ALMANAC = null;
 try {
   ALMANAC = JSON.parse(localStorage.getItem('ura-almanac'));
 } catch (e) {}
+/* inside Claude the private file is part of the private page itself */
+if (window.URA_ALMANAC && (window.URA_ALMANAC.made || 0) >= (ALMANAC?.made || 0)) ALMANAC = window.URA_ALMANAC;
 
 const ALWAYS = ['js/store.js', 'js/settings.js'];
 const APP = [
@@ -36,7 +38,7 @@ const APP = [
 
 $(ALMANAC ? '#app' : '#hello').hidden = false;
 /* in order, one after the other: each file can use what the earlier ones define */
-for (const src of [...ALWAYS, ...(ALMANAC ? APP : ['js/hello.js'])]) {
+for (const src of window.URA_IN_CLAUDE ? [] : [...ALWAYS, ...(ALMANAC ? APP : ['js/hello.js'])]) {
   const s = document.createElement('script');
   s.src = src + '?v=' + RELEASE;
   s.async = false;

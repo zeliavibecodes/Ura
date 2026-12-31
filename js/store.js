@@ -1,6 +1,10 @@
-/* What you write is kept on this device, and in your own GitHub Gist once you connect it. */
+/* What you write is kept on this device, and in your own GitHub Gist once you connect it.
+   Inside Claude it is kept in your account instead (js/claude.js). */
+const IN_CLAUDE = typeof window !== 'undefined' && !!window.URA_IN_CLAUDE;
+const mem = {}; // the page inside Claude may not be allowed to keep anything on the device
 const store = {
   get(k) {
+    if (k in mem) return mem[k];
     try {
       return JSON.parse(localStorage.getItem('ura-' + k));
     } catch (e) {
@@ -8,11 +12,12 @@ const store = {
     }
   },
   set(k, v) {
+    if (IN_CLAUDE) mem[k] = v;
     try {
       localStorage.setItem('ura-' + k, JSON.stringify(v));
       return true;
     } catch (e) {
-      return false;
+      return IN_CLAUDE;
     }
   },
 };
@@ -34,7 +39,10 @@ function normalizeProfile(raw) {
 }
 function getOracleProfile() { return normalizeProfile(store.get('oracle-profile')); }
 function saveOracleProfile(profile) {
-  return store.set('oracle-profile', normalizeProfile(profile));
+  store.set('oracle-profile-edited', Date.now());
+  const ok = store.set('oracle-profile', normalizeProfile(profile));
+  if (IN_CLAUDE) accountSyncSoon();
+  return ok;
 }
 function readProfileFile(text) {
   let data;
@@ -207,12 +215,14 @@ let busy = null,
   again = false,
   soon;
 function syncSoon() {
+  if (IN_CLAUDE) return accountSyncSoon();
   if (SET.gist) {
     clearTimeout(soon);
     soon = setTimeout(() => sync().catch(() => {}), 2500);
   }
 }
 function sync() {
+  if (IN_CLAUDE) return accountSync();
   if (!SET.gist || !navigator.onLine) return Promise.resolve();
   if (busy) {
     again = true;
@@ -273,7 +283,9 @@ async function connect(key) {
 }
 
 /* ---------- your private file: the almanac, the line about you and your entries ---------- */
-const exportFile = () => JSON.stringify({ app: 'ura', almanac: ALMANAC, notes: notes(), oracleProfile: getOracleProfile() });
+/* an empty portrait is never exported or imported: it would hide the text you already have */
+const profileFilled = (p) => Object.values(normalizeProfile(p)).some(Boolean);
+const exportFile = () => JSON.stringify({ app: 'ura', almanac: ALMANAC, notes: notes(), ...(profileFilled(getOracleProfile()) ? { oracleProfile: getOracleProfile() } : {}) });
 function importFile(text) {
   let f;
   try {
@@ -282,7 +294,7 @@ function importFile(text) {
   if (f?.app !== 'ura' || !f.almanac?.D) throw new Error('This is not an Ura file. Choose the one that ends in .json.');
   if (!store.set('almanac', f.almanac)) throw new Error('There is not enough room on this device.');
   take(merge(S, f.notes || {}));
-  if (f.oracleProfile && typeof f.oracleProfile === 'object' && !Array.isArray(f.oracleProfile)) {
+  if (profileFilled(f.oracleProfile)) {
     if (!saveOracleProfile(f.oracleProfile)) throw new Error('Your personal grimoire could not be saved on this device.');
   }
 }

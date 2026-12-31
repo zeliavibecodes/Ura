@@ -2,9 +2,12 @@
 
 Plain HTML, CSS and JavaScript. No framework and no build step. The scripts share one global scope and load in the order listed in `js/boot.js`.
 
+Ura runs in two places from the same code: the website, and a private page inside Claude (`IN_CLAUDE`, `js/claude.js`, built by `tools/claude.py`). Send every request for a text through `askWriter` in `js/write.js`, and save through `put`, so both keep working. Keep the shape of the script lists in `js/boot.js`, because the build reads them.
+
 ## Never commit
 
 - Anything from `Ura private.json`: birth details, chart, pillars, messages, chapters, diary entries.
+- The page built by `tools/claude.py`.
 - Keys, the relay's secret word, real profile files, private reading samples, or names of people.
 
 ## Design

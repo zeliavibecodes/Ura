@@ -51,7 +51,15 @@ sync().catch(() => {});
 // A home-screen app may stay suspended across midnight. Reload only when it
 // is visible and idle, so a new Tokyo day can be revealed without disturbing
 // an unfinished note, manual prompt, or an in-flight reading.
+let dayToast = false;
 function oracleDayRollover() {
+  if (IN_CLAUDE) {
+    if (!document.hidden && tokyoDay() !== TK && !dayToast) {
+      dayToast = true;
+      toast('A new day has begun. Close Ura and open it again.');
+    }
+    return;
+  }
   if (!document.hidden && tokyoDay() !== TK && $('#sheet').hidden && !oracleBusy.size && !busy) location.reload();
 }
 document.addEventListener('visibilitychange', oracleDayRollover);

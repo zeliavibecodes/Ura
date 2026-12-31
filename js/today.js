@@ -207,7 +207,7 @@ async function revealOracle(k, evidence, manual = false) {
     prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1, store.get('oracle-profile') || {}, getOracleSituation(k)));
   }
   catch (e) { return toast(e.message); }
-  if (manual || !SET.relay || !SET.word) return copyOracle(k, prompt, evidence);
+  if (manual || !canWrite()) return copyOracle(k, prompt, evidence);
   oracleBusy.add(k);
   if (oracleSheetActive(k)) {
     $('#ask').disabled = true;
@@ -216,13 +216,13 @@ async function revealOracle(k, evidence, manual = false) {
     if ($('#oracle-situation')) $('#oracle-situation').disabled = true;
   }
   try {
-    let raw = await chatgpt(prompt);
+    let raw = await askWriter(prompt);
     // One bounded repair for malformed output. Do not draw new evidence.
     try { parseOracle(raw, evidence); }
-    catch (e) { raw = await chatgpt(prompt + '\nCorrection needed: ' + e.message + ' Keep the same evidence and interpretation. Return only the corrected JSON.'); }
+    catch (e) { raw = await askWriter(prompt + '\nCorrection needed: ' + e.message + ' Keep the same evidence and interpretation. Return only the corrected JSON.'); }
     keepOracle(k, raw, evidence, 'relay');
   } catch (e) {
-    toast(TROUBLE[e?.code] || e.message || 'The oracle could not be reached. Try again or use ChatGPT directly.');
+    toast(TROUBLE[e?.code] || e.message || 'The oracle could not be reached. Try again.');
   } finally {
     oracleBusy.delete(k);
     if (oracleSheetActive(k) && !S.oracles[k]) more();
@@ -256,7 +256,7 @@ function more() {
       ${context.previousOracles.length ? hd('previous oracle themes') + context.previousOracles.map(d => prose([d.date, d.headline, d.watch].filter(Boolean).join(' · '))).join('') : ''}
       ${!context.profile && !Object.keys(context.personalGrimoire).length ? '<p class="tx">No personal portrait is saved yet. You can add one in Settings.</p>' : ''}`) : '';
   const controls = can ? `<button class="go" id="ask"${pending ? ' disabled' : ''}>${pending ? 'Reading the signs…' : "Reveal today's oracle"}</button>
-    <button class="txt" id="oracle-manual" ${pending || !(SET.relay && SET.word) ? 'hidden' : ''}>Use ChatGPT directly</button>` : '';
+    <button class="txt" id="oracle-manual" ${pending || IN_CLAUDE || !canWrite() ? 'hidden' : ''}>Use ChatGPT directly</button>` : '';
   sheet(`<h2>${k === TODAY ? 'Today' : long(k)}</h2><div id="rd" data-oracle-day="${esc(k)}">${reading}</div>${controls}<div style="height:22px"></div>${contextPreview}
  ${fold(
    'The sky',

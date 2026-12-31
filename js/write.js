@@ -15,7 +15,14 @@ async function chatgpt(prompt) {
   if (!r.ok || !d.text) throw { code: d.code || 'empty' };
   return d.text.trim();
 }
+/* inside Claude, Claude writes; on the website, ChatGPT through the relay */
+const canWrite = () => IN_CLAUDE || !!(SET.relay && SET.word);
+const askWriter = (prompt) => (IN_CLAUDE ? askClaude(prompt) : chatgpt(prompt));
 const TROUBLE = {
+  limit: 'You have reached your Claude limit for now. Try again later.',
+  denied: 'Ura needs your permission to ask Claude. Tap again and allow it.',
+  off: 'Claude is not available here. Open Ura in the Claude app.',
+  claude: 'Claude could not finish the reading. Tap to try again.',
   word: 'The secret word does not match. Check it in Settings.',
   key: 'OpenAI did not accept the key in Vercel.',
   credit: 'Your OpenAI credit has run out.',
@@ -25,7 +32,7 @@ const TROUBLE = {
 };
 
 async function compose(b, out, prompt, done, faults = FAULTS, strict = false) {
-  if (!SET.relay || !SET.word) return byHand(b, out, prompt, done, strict ? faults : null);
+  if (!canWrite()) return byHand(b, out, prompt, done, strict ? faults : null);
   const old = b.textContent,
     was = out.innerHTML;
   let msg = '';
@@ -34,14 +41,14 @@ async function compose(b, out, prompt, done, faults = FAULTS, strict = false) {
   out.style.transition = 'opacity .6s';
   out.style.opacity = 0.3;
   try {
-    let t = await chatgpt(prompt);
+    let t = await askWriter(prompt);
     const f = faults(t);
     if (f.length)
       try {
         const instruction = `\n\nWrite it again, because ${f.join(' and ')}. Reply with the new version only.`;
         const prior = `\n\nYour first version was:\n${t}`;
         const retry = prompt + (prompt.length + prior.length + instruction.length <= 14000 ? prior : '') + instruction;
-        const u = await chatgpt(retry);
+        const u = await askWriter(retry);
         if (faults(u).length <= f.length) t = u;
       } catch (e) {}
     if (strict && faults(t).length) {

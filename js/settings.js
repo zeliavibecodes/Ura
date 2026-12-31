@@ -11,6 +11,15 @@ const relayUrl = (t) => {
 const keyField =
   '<input id="gk" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="GitHub key" aria-label="GitHub key">';
 
+/* the website starts again with the new file; inside Claude the page stays and the account is updated */
+const afterImport = () => {
+  if (!IN_CLAUDE) return location.reload();
+  sync()
+    .then(() => toast('Everything is here'))
+    .catch((e) => toast(e.message));
+  close();
+  refresh();
+};
 function pickFile(done, fail) {
   const i = document.createElement('input');
   i.type = 'file';
@@ -29,6 +38,7 @@ function pickFile(done, fail) {
   i.click();
 }
 function saveFile() {
+  if (IN_CLAUDE) return saveFileInClaude();
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([exportFile()], { type: 'application/json' }));
   a.download = 'Ura private.json';
@@ -39,17 +49,17 @@ function saveFile() {
 function settings() {
   const on = SET.relay && SET.word;
   sheet(`<h2>Settings</h2>
-    ${hd('chatgpt')}
+    ${IN_CLAUDE ? `${hd('readings')}<p class="tx">Claude writes your readings. They count towards your Claude plan, with nothing extra to pay.</p>` : `${hd('chatgpt')}
     <p class="tx">${on ? 'ChatGPT writes your readings here in Ura.' : 'For now, Ura copies each question so you can paste it into the ChatGPT app. Add your relay to have the readings written here.'}</p>
     <input id="ra" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Relay address" aria-label="Relay address" value="${esc((SET.relay || '').replace(/^https:\/\/|\/api\/reading$/g, ''))}">
     <input id="rw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Secret word" aria-label="Secret word" value="${esc(SET.word || '')}">
-    <button class="go qt" id="rs">Save and check</button>
+    <button class="go qt" id="rs">Save and check</button>`}
     ${hd('personal grimoire')}
-    <p class="tx">Your editable portrait for daily, tarot, I Ching and chapter readings. Kept on this device, included in your private backup, and used only when you request a reading.</p>
+    <p class="tx">Your editable portrait for daily, tarot, I Ching and chapter readings. ${IN_CLAUDE ? 'Kept privately in your Claude account' : 'Kept on this device'}, included in your private backup, and used only when you request a reading.</p>
     <button class="go qt" id="profile-open">Edit personal grimoire</button>
-    ${hd('sync')}
+    ${IN_CLAUDE ? '' : hd('sync')}
     ${
-      SET.gist
+      IN_CLAUDE ? '' : SET.gist
         ? `<p class="tx" id="sm">${SET.last ? 'Last saved to your GitHub Gist on ' + when(SET.last) + '.' : 'Connected to your GitHub Gist.'}</p><button class="go qt" id="sn">Sync now</button><button class="txt" id="sd">Disconnect this device</button>`
         : `<p class="tx">Keep your entries in a secret GitHub Gist, so they follow you to every device. The key you use for Yomu and Hibi works here too.</p>${keyField}<button class="go qt" id="sc">Connect</button>`
     }
@@ -57,7 +67,7 @@ function settings() {
     <p class="tx">One file with everything Ura knows about you. Keep it somewhere private.</p>
     <button class="go qt" id="fs">Save my file</button><button class="txt" id="fo">Open a file</button>`);
 
-  $('#rs').onclick = async (e) => {
+  if ($('#rs')) $('#rs').onclick = async (e) => {
     const b = e.currentTarget,
       relay = relayUrl($('#ra').value),
       word = $('#rw').value.trim();
@@ -123,7 +133,7 @@ function settings() {
       toast('Disconnected. Your entries stay here and in the Gist.');
     };
   $('#fs').onclick = saveFile;
-  $('#fo').onclick = () => pickFile(() => location.reload(), toast);
+  $('#fo').onclick = () => pickFile(afterImport, toast);
 }
 
 /* A profile import is a draft: it replaces nothing until the owner taps Save. */
@@ -132,7 +142,7 @@ function profileSheet(draft) {
   draft = draft || getOracleProfile();
   if (legacy) draft = { ...draft, identity: S.life.slice(0, PROFILE_FIELDS.identity.limit) };
   sheet(`<h2>Personal grimoire</h2><p class="tx">Tell Ura what is true about your life, not what you think a witch should say. You can change any part of this.</p>
-    <p class="tx">This portrait stays on this device and in private backup files, not in GitHub sync. Non-sensitive fields are included in the prompt when you request a daily, tarot, I Ching or chapter reading (including when you choose to copy it into ChatGPT). Leave out anything you do not want to share with the reading model.</p>
+    <p class="tx">${IN_CLAUDE ? 'This portrait stays in your Claude account and in private backup files.' : 'This portrait stays on this device and in private backup files, not in GitHub sync.'} Non-sensitive fields are included in the prompt when you request a daily, tarot, I Ching or chapter reading${IN_CLAUDE ? '' : ' (including when you choose to copy it into ChatGPT)'}. Leave out anything you do not want to share with the reading model.</p>
     ${legacy ? '<p class="tx">Your old About you text is here as a draft. Review it and save to use the new portrait.</p>' : ''}
     ${Object.entries(PROFILE_FIELDS).map(([key, f]) => `<label class="hd" for="profile-${key}">${esc(f.label)}</label><p class="tx">${esc(f.hint)}</p><textarea id="profile-${key}" rows="4" maxlength="${f.limit}" aria-label="${esc(f.label)}">${esc(draft[key])}</textarea>`).join('')}
     <button class="go" id="profile-save">Save grimoire</button>

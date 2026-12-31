@@ -131,7 +131,7 @@ function grim() {
             )
             .join('')}</div>`
         : ''
-    }${st('Kept')}${row('days', 'Days', pl(dn, 'answer', 'answers'))}${row('chapters', 'Chapters', pl(cn, 'chapter', 'chapters'))}${row('draws', 'Draws', pl(wn, 'draw', 'draws'))}${row('rdone', 'Rites done', pl(rn, 'rite', 'rites'))}${row('settings', 'Settings', SET.gist ? 'saved in your GitHub Gist' : 'saved on this device only')}`;
+    }${st('Kept')}${row('days', 'Days', pl(dn, 'answer', 'answers'))}${row('chapters', 'Chapters', pl(cn, 'chapter', 'chapters'))}${row('draws', 'Draws', pl(wn, 'draw', 'draws'))}${row('rdone', 'Rites done', pl(rn, 'rite', 'rites'))}${row('settings', 'Settings', IN_CLAUDE ? (account === 'off' ? 'saved on this device only' : 'saved to your Claude account') : SET.gist ? 'saved in your GitHub Gist' : 'saved on this device only')}`;
   $$('.sg canvas').forEach((c) => sigilOf(c, c.dataset.w));
 }
 $('#grim').onclick = (e) => {
