@@ -154,7 +154,7 @@ function oracleCanReveal(k) {
 }
 function oracleReading(r) {
   return `<p class="qn" style="margin:0 0 12px;color:var(--ink)">${esc(r.headline)}</p>${prose(r.reading)}
-    ${hd('watch for')}<p class="tx">${esc(r.watch)}</p>${r.ritual ? hd('a small act of magic') + '<p class="tx">' + esc(r.ritual) + '</p>' : ''}`;
+    ${hd('watch for')}<p class="tx">${esc(r.watch)}</p>${r.ritual ? hd(r.version >= 3 ? 'something to try' : 'a small act of magic') + '<p class="tx">' + esc(r.ritual) + '</p>' : ''}`;
 }
 function oracleSheetActive(k) {
   return !$('#sheet').hidden && $('#rd')?.dataset.oracleDay === k;
@@ -213,7 +213,7 @@ async function revealOracle(k, evidence, manual = false) {
     let raw = await chatgpt(prompt);
     // One bounded repair for malformed output. Do not draw new evidence.
     try { parseOracle(raw, evidence); }
-    catch { raw = await chatgpt(prompt + '\nYour response did not match the required schema or boundaries. Return only the corrected JSON.'); }
+    catch (e) { raw = await chatgpt(prompt + '\nCorrection needed: ' + e.message + ' Keep the same evidence and interpretation. Return only the corrected JSON.'); }
     keepOracle(k, raw, evidence, 'relay');
   } catch (e) {
     toast(TROUBLE[e?.code] || e.message || 'The oracle could not be reached. Try again or use ChatGPT directly.');

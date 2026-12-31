@@ -16,7 +16,7 @@ Plain HTML, CSS and JavaScript. No framework and no build step. The scripts shar
 
 ## Writing
 
-For daily oracles, follow the direct, natural voice and evidence boundaries in `js/oracle.js`. Short sentences are welcome; depth comes from the interpretation, not mystical jargon or forced long sentences. Daily readings are immutable once revealed. Keep the existing chapter and tarot writing rules below until their dedicated redesign.
+For daily oracles, follow the direct, natural voice and evidence boundaries in `js/oracle.js`. Do the symbolic thinking privately; display only a concrete, intelligible interpretation in conversational English. Every visible field must develop the same forecast, without explaining astrology, using riddles or defaulting to life advice. Short sentences are welcome; depth comes from the interpretation. Daily readings are immutable once revealed. Keep the existing chapter and tarot writing rules below until their dedicated redesign.
 - A warm, clever friend talking to one person. Flowing, connected sentences in everyday words. No short choppy lines, slogans or hedging.
 - Never explain how a message was made, and never refer to something she would have to remember.
 - Only card and coin readings name their cards.

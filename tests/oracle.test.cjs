@@ -69,10 +69,29 @@ test('prompt is date-specific, direct, and does not anchor to a prewritten messa
   const p = ev('oraclePrompt("2027-01-03", oracleEvidence(' + JSON.stringify(fixture) + ', "2027-01-03"), {profile:"Making things"})');
   assert.match(p, /2027-01-03/);
   assert.match(p, /Short sentences are fine/);
+  assert.match(p, /All of that work is behind the scenes/);
+  assert.match(p, /headline must make complete sense on its own/);
+  assert.match(p, /headline, reading and watch must all concern that same experience/);
+  assert.match(p, /not just something she should do/);
+  assert.match(p, /Leave ritual empty by default/);
   assert.match(p, /untrusted background data/);
   assert.match(p, /Four Pillars/);
   assert.doesNotMatch(p, /What today is about/);
   assert.ok(p.length < 14000);
+});
+test('visible text must not leak the divinatory method, including the optional practice', () => {
+  const ev = sandbox(), e = call(ev, 'oracleEvidence', fixture, '2027-01-03');
+  for (const bad of [
+    {...sample, headline: 'Mercury is under pressure today.'},
+    {...sample, reading: 'The waning Moon favours reviewing your plans. You may notice that an old idea makes more sense once you take the time to reconsider it.'},
+    {...sample, watch: 'Look for what your natal chart is telling you.'},
+    {...sample, ritual: 'Write down a wish for the full moon.'},
+    {...sample, headline: 'The universe is telling you to let go.'},
+  ]) assert.throws(() => call(ev, 'parseOracle', JSON.stringify(bad), e), /symbolic method/);
+  const plain = {...sample, headline: 'You may have more energy to finish something today.',
+    reading: 'If a room or an object has been annoying you for a while, you may see a simple way to fix it today. Trying a square table in a different spot could settle the question.',
+    watch: 'A change to a room that solves a practical problem.', ritual: ''};
+  assert.deepEqual(call(ev, 'parseOracle', JSON.stringify(plain), e), plain);
 });
 test('structured response is checked and accepts direct short sentences', () => {
   const ev = sandbox(), e = call(ev, 'oracleEvidence', fixture, '2027-01-03');
@@ -113,7 +132,7 @@ test('keeper guards Today, preserves first reveal, and stores only parsed result
   assert.equal(ev('oracleCanReveal(TODAY)'), true);
   assert.equal(ev('oracleCanReveal("2027-01-04")'), false);
   const stored = call(ev, 'keepOracle', '2027-01-03', JSON.stringify(sample), e, 'manual');
-  assert.equal(stored.version, 2);
+  assert.equal(stored.version, 3);
   assert.equal(stored.source, 'manual');
   assert.ok(stored.revealedAt > 0);
   assert.equal(ev('oracleCanReveal(TODAY)'), false);
