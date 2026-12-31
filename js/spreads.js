@@ -111,17 +111,18 @@ function ask() {
   let id = store.get('spread');
   if (!SPREADS[id]) id = 'way';
   sheet(
-    `<h2>What do you want to know?</h2><textarea id="q" rows="2" placeholder="Your question" aria-label="Your question"></textarea><textarea id="cx" rows="2" style="margin-top:8px" placeholder="Anything I should know? (optional)" aria-label="Anything I should know?"></textarea><div class="sps" role="radiogroup" aria-label="Spread">${Object.keys(
+    `<h2>What do you want to know?</h2><textarea id="q" rows="2" maxlength="1000" placeholder="Your question" aria-label="Your question"></textarea><textarea id="cx" rows="2" maxlength="1200" style="margin-top:8px" placeholder="Anything I should know? (optional)" aria-label="Anything I should know?"></textarea><div class="sps" role="radiogroup" aria-label="Spread">${Object.keys(
       SPREADS,
     )
       .map(
         (x) =>
           `<button role="radio" class="sp" data-sp="${x}" aria-checked="${x === id}">${mini(x)}<span>${SPREADS[x].n}</span></button>`,
       )
-      .join('')}</div><button class="go" id="ks"></button>`,
+      .join('')}</div><label class="wh"><input type="checkbox" id="tarot-history"> Use earlier related questions (optional)</label><button class="go" id="ks"></button>`,
   );
   const up = () => {
     $$('.sp').forEach((b) => b.setAttribute('aria-checked', b.dataset.sp === id));
+    $('#tarot-history').parentElement.hidden = !!SPREADS[id].coins;
     $('#ks').textContent = SPREADS[id].coins ? 'Take the coins' : id === 'one' ? 'Choose my card' : 'Choose my cards';
   };
   up();
@@ -136,7 +137,7 @@ function ask() {
     store.set('spread', id);
     const q = $('#q').value.trim(),
       cx = $('#cx').value.trim();
-    SPREADS[id].coins ? coins(q, cx) : pick(q, cx, id);
+    SPREADS[id].coins ? coins(q, cx) : pick(q, cx, id, $('#tarot-history').checked);
   };
 }
 /* each reading is kept under its own time, so there can be several in a day */
@@ -153,14 +154,14 @@ function keepDraw(v) {
 }
 
 /* you choose your own cards from the whole deck, face down */
-function pick(q, cx, id) {
+function pick(q, cx, id, includeHistory = false) {
   const s = SPREADS[id],
     N = s.at.length,
-    deck = [...Array(78).keys()],
+    deck = shuffledTarot(),
     got = [],
     hint = () => (got.length < N ? (N > 1 ? `${got.length + 1} of ${N}: ` : '') + s.p[got.length].toLowerCase() : '');
   sheet(
-    `<h2>${N === 1 ? 'Choose a card' : 'Choose your cards'}</h2><p id="ht" aria-live="polite">${hint()}</p><div class="pk" style="width:min(100%,${Math.round((204 * s.w) / (s.h * AR))}px)">${table(s, (p) => `<div class="slot" data-slot="${p}"></div>`)}</div><div class="fan" id="fan">${Array.from({ length: 78 }, (_, j) => `<button class="fc" style="--r:${(((j * 37) % 7) - 3) * 1.1}deg;--y:${((j * 53) % 9) - 4}px" aria-label="Card ${j + 1}"></button>`).join('')}</div>`,
+    `<h2>${N === 1 ? 'Choose a card' : 'Choose your cards'}</h2><p id="ht" aria-live="polite">${hint()}</p><div class="pk" style="width:min(100%,${Math.round((204 * s.w) / (s.h * AR))}px)">${table(s, (p) => `<div class="slot" data-slot="${p}"></div>`)}</div><div class="fan" id="fan">${Array.from({ length: 78 }, (_, j) => `<button class="fc" style="--r:${(((j * 37) % 7) - 3) * 1.1}deg;--y:${((j * 53) % 9) - 4}px" data-deck="${j}" aria-label="Card ${j + 1}"></button>`).join('')}</div>`,
   );
   const fan = $('#fan');
   fan.scrollLeft = (fan.scrollWidth - fan.clientWidth) / 2;
@@ -171,7 +172,7 @@ function pick(q, cx, id) {
     if (!b || got.length >= N || b.classList.contains('gone')) return;
     const p = got.length,
       slot = $(`[data-slot="${p}"]`);
-    got.push([deck.splice(rnd(deck.length), 1)[0], +(rnd(4) === 0)]);
+    got.push(deck[Number(b.dataset.deck)]);
     const n = got.length,
       a = b.getBoundingClientRect(),
       z = slot.getBoundingClientRect();
@@ -183,7 +184,7 @@ function pick(q, cx, id) {
       if (n === N)
         setTimeout(
           () => {
-            if (slot.isConnected) draws(keepDraw({ q, ctx: cx, spread: id, cards: got }));
+            if (slot.isConnected) draws(keepDraw({ q, ctx: cx, spread: id, cards: got, includeHistory }));
           },
           reduced() ? 0 : 450,
         );
@@ -321,8 +322,19 @@ function draws(k) {
         );
     };
   $('#nw').onclick = ask;
-  $('#ask').onclick = () =>
-    compose($('#ask'), $('#rd'), drawn(k), (t) => put('draws', k, { ...S.draws[k], text: t }), cardFaults(k));
+  $('#ask').onclick = () => {
+    const draw = S.draws[k];
+    const isTarot = !s.coins && !draw.lines;
+    let prompt;
+    try {
+      prompt = isTarot
+        ? tarotPrompt({ ...draw, spread: draw.spread || 'way' }, s, store.get('oracle-profile'), S.life, tarotHistory(S.draws, k, draw))
+        : drawn(k);
+    } catch (e) { return toast(e.message || 'The spread could not be read.'); }
+    compose($('#ask'), $('#rd'), prompt, (t) => put('draws', k, { ...S.draws[k], text: t,
+      ...(isTarot ? { readerVersion: TAROT_VERSION } : {}) }),
+      isTarot ? (t) => tarotFaults(draw, t) : cardFaults(k), isTarot);
+  };
   sure($('#rm'), () => {
     put('draws', k, null);
     store.set('open-' + k, null);

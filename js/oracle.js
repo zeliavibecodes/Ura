@@ -241,7 +241,7 @@ function oracleContext(state, k, chapterId, privateProfile = {}, situation = '')
     .map(([date, r]) => ({ date, headline: oracleSafe(r.headline, 150), watch: oracleSafe(r.watch, 180) }))
     .filter((r) => r.headline || r.watch);
   return {
-    profile: Object.keys(portrait).length ? '' : oracleSafe(state.life, 1200),
+    profile: Object.keys(privateProfile).length ? '' : oracleSafe(state.life, 1200),
     personalGrimoire: portrait,
     knownSituation: oracleSafe(situation, 280),
     currentIntention: oracleSafe(state.chapters?.[chapterId]?.answer, 500),

@@ -24,8 +24,8 @@ const TROUBLE = {
   setup: 'The relay is missing its key or its secret word in Vercel.',
 };
 
-async function compose(b, out, prompt, done, faults = FAULTS) {
-  if (!SET.relay || !SET.word) return byHand(b, out, prompt, done);
+async function compose(b, out, prompt, done, faults = FAULTS, strict = false) {
+  if (!SET.relay || !SET.word) return byHand(b, out, prompt, done, strict ? faults : null);
   const old = b.textContent,
     was = out.innerHTML;
   let msg = '';
@@ -44,7 +44,11 @@ async function compose(b, out, prompt, done, faults = FAULTS) {
         );
         if (faults(u).length <= f.length) t = u;
       } catch (e) {}
-    show(b, out, t, done);
+    if (strict && faults(t).length) {
+      out.innerHTML = was;
+      b.textContent = old;
+      msg = 'The reading did not match your spread. Tap to try again.';
+    } else show(b, out, t, done);
   } catch (e) {
     out.innerHTML = was;
     b.textContent = old;
@@ -61,7 +65,7 @@ function show(b, out, t, done) {
   if (out.isConnected) out.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' });
 }
 /* the prompt is copied, never put in a web address */
-async function byHand(b, out, prompt, done) {
+async function byHand(b, out, prompt, done, faults = null) {
   let ok = true;
   try {
     await navigator.clipboard.writeText(prompt + '\n\nReply with the text only.');
@@ -83,6 +87,7 @@ async function byHand(b, out, prompt, done) {
   $('#pk').onclick = () => {
     const t = $('#ph').value.trim();
     if (!t) return $('#ph').focus();
+    if (faults && faults(t).length) return toast("Check the pasted reading: " + faults(t).join("; ") + ".");
     back();
     show(b, out, t, done);
   };

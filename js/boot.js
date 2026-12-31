@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const RELEASE = 'oracle-4';
+const RELEASE = 'tarot-1';
 
 let ALMANAC = null;
 try {
@@ -21,6 +21,7 @@ const APP = [
   'js/today.js',
   'js/prompts.js',
   'js/oracle.js',
+  'js/tarot.js',
   'js/write.js',
   'js/chapters.js',
   'js/grimoire.js',

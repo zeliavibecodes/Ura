@@ -14,7 +14,7 @@ The daily note asks separately whether the predicted observation happened and wh
 
 The daily reading now synthesizes overlapping life areas, contrasting aspects, and longer symbolic themes before choosing one meaningful experience. A concrete observation is an example of how that experience might manifest, not a claim that it is the day's most important event. In the existing Personal context fold, a short optional current situation can be used for seven Tokyo dates; edits take effect only when a reading is requested. It remains on this device, not in sync or backup, and known circumstances aren't counted as predictions. Leave it blank for the normal one-tap reveal.
 
-In **Settings → Personal grimoire**, you can edit an identity, world, rhythms, current intentions and reading preferences. Import a separate `ura-profile` JSON (version 1) as a draft and tap Save only after reviewing it. This richer context stays on the device and in user-initiated private backups, never in the GitHub Gist; relevant fields are included in the daily reading prompt. You can inspect available personal context before a reveal. The original About you setting still serves the other readings until their redesign.
+In **Settings → Personal grimoire**, you can edit an identity, world, rhythms, current intentions and reading preferences. Import a separate `ura-profile` JSON (version 1) as a draft and tap Save only after reviewing it. This richer context stays on the device and in user-initiated private backups, never in the GitHub Gist; relevant non-sensitive fields are included in reading prompts. The old About you text remains in legacy backups and sync as a fallback only when no portrait has been saved; review the migration draft in Settings. Tarot uses a fixed shuffled deck with the original 25% reversal probability and position-aware interpretations. Earlier related questions are included only if selected for that draw; generated interpretations are not fed back as facts. Existing spreads and saved readings are unchanged.
 
 See [BACKLOG.md](BACKLOG.md) for the release plan. Run `node --test tests/*.test.cjs` for synthetic tests. The optional `node tests/browser-smoke.cjs` uses Playwright and Chromium; set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`.
 
@@ -46,7 +46,8 @@ The model is `gpt-6.1-terra`. To change it, add `OPENAI_MODEL` in Vercel and red
 | `js/store.js` | Saving on the phone, sync with the Gist, import and export |
 | `js/today.js`, `js/chapters.js`, `js/grimoire.js` | The three tabs |
 | `js/spreads.js`, `js/banish.js` | Card and coin readings; the paper that folds and burns |
-| `js/prompts.js`, `js/write.js` | Chapter and tarot prompts, checks, and relay |
+| `js/prompts.js`, `js/write.js` | Legacy chapter and I Ching prompts, checks, and manual/relay writing |
+| `js/tarot.js` | Fixed shuffle, tarot evidence, personal context, interpretation and validation |
 | `js/oracle.js` | Ranked daily evidence, personal context, oracle prompt and validation |
 | `js/seal.js`, `js/grid.js` | The drawing of the day and the moving lines behind the page |
 | `js/sky.js` | Planets, four pillars, directions, hexagrams |

@@ -26,9 +26,9 @@ The goal is an observant, symbolically literate personal oracle: the magic comes
 
 ## Tarot and I Ching (after daily review)
 
-- [ ] T01 — Audit spread selection, shuffle/randomness, reversals, card/hexagram data and position-aware interpretation.
-- [ ] T02 — Build a distinct tarot reader prompt: answer the question directly, read imagery, tension, elemental/suit and positional relationships, avoid treating card meanings as a dictionary. Distinguish interpretation from factual assertions about other people.
-- [ ] T03 — Retrieve relevant private grimoire context and earlier readings, with the same tender-data boundary and opt-in.
+- [ ] T01 — Audit spread selection, shuffle/randomness, reversals, card/hexagram data and position-aware interpretation. Tarot shuffle, orientation and position audit complete; independent I Ching/classical text and full deck data audit remain.
+- [x] T02 — Build a distinct tarot reader prompt: answer the question directly, read imagery, tension, elemental/suit and positional relationships, avoid treating card meanings as a dictionary. Distinguish interpretation from factual assertions about other people.
+- [x] T03 — Retrieve relevant private grimoire context and earlier readings, with the same tender-data boundary and opt-in. Prior question/context only; no prior generated claims. Shared editable grimoire replaces About you; legacy data retained.
 - [ ] T04 — Evaluate representative spreads and questions with the owner, including contradictory cards and uncertain outcomes.
 - [ ] T05 — Review rituals/sigils/chapters so the visual symbolism and reflective loop reinforce the experience without unnecessary interface changes.
 

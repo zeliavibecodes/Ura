@@ -204,7 +204,7 @@ async function revealOracle(k, evidence, manual = false) {
     const known = getOracleSituation(k);
     const entered = $('#oracle-situation')?.value?.trim() ?? known;
     if (entered !== known && !saveOracleSituation(k, entered)) throw new Error('The current context could not be saved on this device.');
-    prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1, getOracleProfile(), getOracleSituation(k)));
+    prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1, store.get('oracle-profile') || {}, getOracleSituation(k)));
   }
   catch (e) { return toast(e.message); }
   if (manual || !SET.relay || !SET.word) return copyOracle(k, prompt, evidence);
@@ -243,7 +243,7 @@ function more() {
     : can ? '<p class="tx">Take a breath. Your reading will be kept for today, just as it is revealed.</p>'
     : oracleCanReveal(k) ? '<p class="tx">There is not enough almanac evidence for a reading today.</p>'
     : `<p class="tx">From the original almanac.</p><p class="qn" style="margin:0 0 6px;color:var(--ink)">${esc(say(k))}</p>${old ? prose(old) : ''}`;
-  const context = can ? oracleContext(S, k, chOf(k) + 1, getOracleProfile(), getOracleSituation(k)) : null;
+  const context = can ? oracleContext(S, k, chOf(k) + 1, store.get('oracle-profile') || {}, getOracleSituation(k)) : null;
   const contextPreview = context ? fold('Personal context for this reading',
     `<label class="hd" for="oracle-situation">What's happening right now? (optional)</label>
       <textarea id="oracle-situation" maxlength="280" rows="3" placeholder="e.g. On holiday, busy at home, or going through a difficult week" aria-label="Current situation for readings"${pending ? ' disabled' : ''}>${esc(context.knownSituation)}</textarea>

@@ -44,11 +44,8 @@ function settings() {
     <input id="ra" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Relay address" aria-label="Relay address" value="${esc((SET.relay || '').replace(/^https:\/\/|\/api\/reading$/g, ''))}">
     <input id="rw" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Secret word" aria-label="Secret word" value="${esc(SET.word || '')}">
     <button class="go qt" id="rs">Save and check</button>
-    ${hd('about you')}
-    <p class="tx">ChatGPT reads this before it writes.</p>
-    <textarea id="lf" rows="4" maxlength="600" aria-label="About you">${esc(S.life)}</textarea>
     ${hd('personal grimoire')}
-    <p class="tx">A deeper, editable portrait for the daily oracle. Kept on this device, included in your private backup, and used only when you request a reading.</p>
+    <p class="tx">Your editable portrait for daily, tarot, I Ching and chapter readings. Kept on this device, included in your private backup, and used only when you request a reading.</p>
     <button class="go qt" id="profile-open">Edit personal grimoire</button>
     ${hd('sync')}
     ${
@@ -99,7 +96,6 @@ function settings() {
     );
   };
   $('#profile-open').onclick = () => profileSheet();
-  $('#lf').onchange = () => { setLife($('#lf').value.trim()); toast('Saved'); };
   const run = async (b, f) => {
     const old = b.textContent;
     b.disabled = true;
@@ -131,9 +127,13 @@ function settings() {
 }
 
 /* A profile import is a draft: it replaces nothing until the owner taps Save. */
-function profileSheet(draft = getOracleProfile()) {
+function profileSheet(draft) {
+  const legacy = !draft && !store.get('oracle-profile') && S.life;
+  draft = draft || getOracleProfile();
+  if (legacy) draft = { ...draft, identity: S.life.slice(0, PROFILE_FIELDS.identity.limit) };
   sheet(`<h2>Personal grimoire</h2><p class="tx">Tell Ura what is true about your life, not what you think a witch should say. You can change any part of this.</p>
-    <p class="tx">This portrait stays on this device and in private backup files, not in GitHub sync. Relevant portions are included in the prompt whenever you reveal a daily reading (including when you choose to copy it into ChatGPT). Leave out anything you do not want to share with the reading model.</p>
+    <p class="tx">This portrait stays on this device and in private backup files, not in GitHub sync. Non-sensitive fields are included in the prompt when you request a daily, tarot, I Ching or chapter reading (including when you choose to copy it into ChatGPT). Leave out anything you do not want to share with the reading model.</p>
+    ${legacy ? '<p class="tx">Your old About you text is here as a draft. Review it and save to use the new portrait.</p>' : ''}
     ${Object.entries(PROFILE_FIELDS).map(([key, f]) => `<label class="hd" for="profile-${key}">${esc(f.label)}</label><p class="tx">${esc(f.hint)}</p><textarea id="profile-${key}" rows="4" maxlength="${f.limit}" aria-label="${esc(f.label)}">${esc(draft[key])}</textarea>`).join('')}
     <button class="go" id="profile-save">Save grimoire</button>
     <button class="txt" id="profile-import">Open a grimoire file</button>

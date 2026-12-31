@@ -133,7 +133,12 @@ const HX =
   '乾 Heaven,Keep going with strength;坤 Earth,Receive and support;屯 Sprouting,Early trouble is normal so get help;蒙 Youth,Ask and learn;需 Waiting,Wait and look after yourself;訟 Dispute,Stop halfway and talk;師 Army,Organise before moving;比 Closeness,Join your people;小畜 Small taming,Hold back a little for now;履 Treading,Step politely in a risky place;泰 Peace,Act while things are in balance;否 Standstill,Keep quiet and wait;同人 Fellowship,Do it openly and together;大有 Great holding,Share your plenty;謙 Modesty,Stay low and steady;豫 Delight,Use enthusiasm to get moving;隨 Following,Adapt to the moment;蠱 Repair,Mend what was neglected;臨 Approach,Draw near with care;觀 Watching,Look before you act;噬嗑 Biting through,Deal with the obstacle directly;賁 Grace,Polish it but decide on substance;剝 Peeling,Let the old layer fall;復 Return,Restart quietly;无妄 Innocence,Act without scheming;大畜 Great taming,Store up strength;頤 Nourishment,Mind what you take in;大過 Great excess,Lighten an overloaded beam;坎 Water,Go steadily through the hard part;離 Fire,Stay near what gives light;咸 Influence,Be open to being moved;恆 Lasting,Keep the rhythm;遯 Retreat,Step back with dignity;大壯 Great power,Use strength politely;晉 Progress,Move forward in the open;明夷 Dimmed light,Protect yourself and stay discreet;家人 Family,Begin at home;睽 Opposition,Agree on small things first;蹇 Obstruction,Go round it and get help;解 Release,Untie it and move on;損 Decrease,Make do with less;益 Increase,Use the help on offer;夬 Resolve,Say it clearly;姤 Meeting,Be wary of what arrives uninvited;萃 Gathering,Bring people together;升 Rising,Climb step by step;困 Exhaustion,Save your words and keep your centre;井 The well,Return to your source;革 Change,The time to change is ripe;鼎 Cauldron,Make something new;震 Thunder,Stay calm through the jolt;艮 Mountain,Be still;漸 Gradual,Go slowly;歸妹 The bride,Know your place in the deal;豐 Abundance,Enjoy the peak while it lasts;旅 Traveller,Travel light and be courteous;巽 Wind,Persist gently;兌 Lake,Talk and be glad;渙 Scattering,Dissolve the stiffness;節 Limits,Set kind limits;中孚 Inner truth,Be sincere;小過 Small excess,Attend to small things;既濟 Already across,Stay watchful after success;未濟 Not yet across,Take care with the last step'
     .split(';')
     .map((x) => x.split(','));
-const rnd = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+const rnd = (n) => {
+  const limit = 2 ** 32 - (2 ** 32 % n);
+  let x;
+  do { x = crypto.getRandomValues(new Uint32Array(1))[0]; } while (x >= limit);
+  return x % n;
+};
 const hexOf = (a) => KW.indexOf(a.map((v) => v % 2).join(''));
 function castInfo(c) {
   const h = hexOf(c.lines),
