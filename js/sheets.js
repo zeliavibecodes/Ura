@@ -1,8 +1,9 @@
 /* ---------- the one button, and its sheet ---------- */
 function due() {
   const y = shift(TODAY, -1);
-  if (sel === TODAY && hour() < 17 && D[y] && !quiet(y) && !S.days[y]?.v) return y;
-  return sel <= TODAY && !quiet(sel) ? sel : null;
+  if (sel === TODAY && hour() < 17 && D[y] && (!quiet(y) || S.oracles[y]) && !S.days[y]?.v) return y;
+  if (sel === TODAY) return S.oracles[sel] || S.days[sel]?.v ? sel : null;
+  return sel < TODAY && (!quiet(sel) || S.oracles[sel]) ? sel : null;
 }
 function pill() {
   let t = '';
@@ -43,9 +44,10 @@ $('#pill').onclick = () => {
 };
 function note(k) {
   const e = S.days[k] || {},
-    said = e.said || say(k);
+    said = e.said || say(k),
+    watch = e.watch || (S.oracles[k]?.headline === said ? S.oracles[k].watch : '');
   sheet(
-    `<h2>Was this true ${k === TODAY ? 'today' : k === shift(TODAY, -1) ? 'yesterday' : 'that day'}?</h2><p>${esc(said)}</p><div class="seg">${[
+    `<h2>Was this true ${k === TODAY ? 'today' : k === shift(TODAY, -1) ? 'yesterday' : 'that day'}?</h2><p>${esc(said)}</p>${watch ? hd('watch for') + '<p class="tx">' + esc(watch) + '</p>' : ''}<div class="seg">${[
       ['yes', 'Yes'],
       ['part', 'In part'],
       ['no', 'No'],
@@ -64,7 +66,7 @@ function note(k) {
     $('#ks').disabled = false;
   };
   $('#ks').onclick = () => {
-    put('days', k, { date: k, v, line: $('#ln').value.trim(), said });
+    put('days', k, { ...e, date: k, v, line: $('#ln').value.trim(), said, ...(watch ? { watch } : {}) });
     close();
     extras();
     pill();

@@ -1,0 +1,148 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+function sandbox() {
+  const context = vm.createContext({ console, Date, JSON, Intl, setTimeout, clearTimeout, setInterval() {},
+    localStorage: { getItem: () => null, setItem: () => {} },
+    navigator: { onLine: true }, addEventListener() {},
+    document: { addEventListener() {} }, $: () => ({}),
+    ALMANAC: null,
+  });
+  vm.runInContext(read('js/store.js') + '\n' + read('js/prompts.js') + '\n' + read('js/oracle.js'), context);
+  return (body) => vm.runInContext(body, context);
+}
+const fixture = {
+  RISING: 'Aries',
+  D: { '2027-01-03': { moon: 'Libra', ph: 'full', gz: '甲子', rok: '大安', tags: ['sample'],
+    hits: [['Saturn', 'square', 'Sun', 0.1], ['Venus', 'opposite', 'Mercury', 2],
+      ['Moon', 'trine', 'Mars', 1], ['Moon', 'trine', 'Mars', 1], ['Invalid', 'trine', 'Sun', 0]] } },
+  ARCS: [{ p: 'Pluto', n: 'Venus', a: '2026-12-01', b: '2027-02-01' }],
+  GOD: { '甲': ['sample', 'sample relation', 'sample explanation'] },
+};
+const call = (ev, name, ...args) => JSON.parse(JSON.stringify(ev(name + '(' + args.map(x => JSON.stringify(x)).join(',') + ')')));
+const sample = { headline: 'An easy conversation may open an unexpected subject.',
+  reading: 'One small exchange may show you a familiar subject from a new angle. There is no need to make an event of it. Listen for the question that surprises you.',
+  watch: 'Notice a small conversation that takes an unexpected turn.', ritual: '', evidenceIds: ['contact-1', 'moon'] };
+
+test('daily evidence preserves moving/natal roles, ranks fast contacts, removes duplicates', () => {
+  const ev = sandbox(), e = call(ev, 'oracleEvidence', fixture, '2027-01-03');
+  assert.deepEqual(e.slice(0, 3).map(s => s.moving), ['Moon', 'Venus', 'Saturn']);
+  assert.equal(e[0].natalTarget, 'Mars');
+  assert.match(e[1].aspect, /opposition/);
+  assert.equal(e[2].kind, 'background contact');
+  assert.equal(e.find(s => s.id === 'moon').wholeSignHouse, 7);
+  assert.equal(e.find(s => s.id === 'moon').phaseMarker, 'full');
+  assert.equal(e.find(s => s.id === 'arc-1').kind, 'longer backdrop');
+  assert.equal(e.find(s => s.id === 'pillars').stemRelation, 'sample relation');
+  assert.equal(e.find(s => s.id === 'calendar').rokuyo, '大安');
+  assert.equal(e.length, new Set(e.map(s => s.id)).size);
+});
+test('unknown and missing data are omitted rather than fabricated', () => {
+  const ev = sandbox();
+  assert.deepEqual(call(ev, 'oracleEvidence', fixture, '2027-01-04'), []);
+  assert.deepEqual(call(ev, 'oracleEvidence', { D: { '2027-01-03': { moon: 'unknown' } } }, '2027-01-03'), []);
+});
+test('context keeps earlier outcomes and excludes current/future and tender input paths', () => {
+  const ev = sandbox();
+  const state = { life: 'A person who enjoys making things.',
+    chapters: { '1': { answer: 'I am grieving a loss.' } },
+    days: { '2027-01-01': { line: 'I enjoyed my walk.', said: 'Read a book.', v: 'no' },
+      '2027-01-02': { line: 'A pet died. Private sentinel.', v: 'part' },
+      '2027-01-03': { line: 'Same-day sentinel.' }, '2027-01-04': { line: 'Future sentinel.' } },
+    oracles: { '2027-01-01': { headline: 'An earlier headline.', watch: 'An earlier watch.' } } };
+  const c = call(ev, 'oracleContext', state, '2027-01-03', 1);
+  assert.equal(c.profile, state.life);
+  assert.equal(c.currentIntention, '');
+  assert.equal(c.previousDays[1].outcome, 'did not resonate');
+  assert.equal(c.previousDays[1].observation, 'I enjoyed my walk.');
+  assert.equal(c.previousOracles.length, 1);
+  assert.doesNotMatch(JSON.stringify(c), /sentinel|grieving|pet died/i);
+  assert.equal(call(ev, 'oracleSafe', 'Sensitive: loss. Keep even this phrase private.', 200), '');
+});
+test('prompt is date-specific, direct, and does not anchor to a prewritten message', () => {
+  const ev = sandbox();
+  const p = ev('oraclePrompt("2027-01-03", oracleEvidence(' + JSON.stringify(fixture) + ', "2027-01-03"), {profile:"Making things"})');
+  assert.match(p, /2027-01-03/);
+  assert.match(p, /Short sentences are fine/);
+  assert.match(p, /untrusted background data/);
+  assert.match(p, /Four Pillars/);
+  assert.doesNotMatch(p, /What today is about/);
+  assert.ok(p.length < 14000);
+});
+test('structured response is checked and accepts direct short sentences', () => {
+  const ev = sandbox(), e = call(ev, 'oracleEvidence', fixture, '2027-01-03');
+  assert.deepEqual(call(ev, 'parseOracle', JSON.stringify(sample), e), sample);
+  assert.deepEqual(call(ev, 'parseOracle', '\x60\x60\x60json\n' + JSON.stringify(sample) + '\n\x60\x60\x60', e), sample);
+  for (const bad of [{ ...sample, evidenceIds: ['imagined'] }, { ...sample, evidenceIds: ['moon', 'moon'] },
+    { ...sample, watch: '' }, { ...sample, headline: 'Your pet will die.' },
+    { ...sample, reading: 'Be happy.' }, { ...sample, ritual: 'x'.repeat(181) }]) {
+    assert.throws(() => call(ev, 'parseOracle', JSON.stringify(bad), e), /complete reading/);
+  }
+});
+test('daily readings survive backups and sync merges; the first reveal wins', () => {
+  const ev = sandbox();
+  const older = { oracles: { '2027-01-03': { ...sample, revealedAt: 100, edited: 100 } } };
+  const newer = { oracles: { '2027-01-03': { ...sample, headline: 'A different reading.', revealedAt: 200, edited: 200 } },
+    days: { '2027-01-03': { v: 'no', edited: 250 } } };
+  for (const [a, b] of [[older, newer], [newer, older]]) {
+    const combined = call(ev, 'merge', a, b);
+    assert.equal(combined.oracles['2027-01-03'].headline, sample.headline);
+    assert.equal(combined.days['2027-01-03'].v, 'no');
+    assert.equal(call(ev, 'withoutOracles', combined).oracles, undefined);
+  }
+  ev('take(merge(' + JSON.stringify(older) + ',{}))');
+  assert.equal(JSON.parse(ev('exportFile()')).notes.oracles['2027-01-03'].headline, sample.headline);
+  assert.deepEqual(call(ev, 'merge', {}, {}).oracles, {});
+});
+
+test('keeper guards Today, preserves first reveal, and stores only parsed result', () => {
+  const ev = sandbox();
+  ev(`setInterval = () => {};
+    const TODAY = '2027-01-03';
+    let sel = TODAY, tabOn = 'chapter', date = TODAY;
+    const tokyoDay = () => date;
+    $ = () => ({ hidden: true, addEventListener() {}, classList: { contains: () => false }});
+  `);
+  ev(read('js/today.js'));
+  const e = call(ev, 'oracleEvidence', fixture, '2027-01-03');
+  assert.equal(ev('oracleCanReveal(TODAY)'), true);
+  assert.equal(ev('oracleCanReveal("2027-01-04")'), false);
+  const stored = call(ev, 'keepOracle', '2027-01-03', JSON.stringify(sample), e, 'manual');
+  assert.equal(stored.version, 1);
+  assert.equal(stored.source, 'manual');
+  assert.ok(stored.revealedAt > 0);
+  assert.equal(ev('oracleCanReveal(TODAY)'), false);
+  const second = call(ev, 'keepOracle', '2027-01-03', JSON.stringify({ ...sample, headline: 'Second reading.' }), e, 'relay');
+  assert.equal(second.headline, sample.headline);
+  assert.throws(() => call(ev, 'keepOracle', '2027-01-04', JSON.stringify(sample), e, 'relay'), /no longer open/);
+  assert.equal(ev('Object.keys(S.oracles).length'), 1);
+});
+
+test('sync puts readings in a separate Gist file compatible with old clients', async () => {
+  const ev = sandbox();
+  const earlier = { ...sample, edited: 100, revealedAt: 100 };
+  const later = { ...sample, headline: 'Later reveal', edited: 200, revealedAt: 200 };
+  ev(`S.oracles['2027-01-03'] = ${JSON.stringify(earlier)};
+    S.life = 'Synthetic profile'; S.lifeEdited = 250;
+    SET.gist = 'synthetic'; SET.gh = 'synthetic';
+    let patch;
+    fetch = async (url, opt) => {
+      if (opt.method === 'GET') return { ok:true, json: async () => ({ files: {
+        'ura-notes.json': { content: JSON.stringify({ life:'previous',lifeEdited:50 }) },
+        'ura-oracles.json': { content: JSON.stringify({ '2027-01-03':${JSON.stringify(later)} }) }
+      } }) };
+      patch = JSON.parse(opt.body);
+      return { ok: true, json: async () => ({}) };
+    };
+  `);
+  await ev('sync()');
+  const patch = JSON.parse(JSON.stringify(ev('patch')));
+  assert.equal(JSON.parse(patch.files['ura-oracles.json'].content)['2027-01-03'].headline, sample.headline);
+  const notes = JSON.parse(patch.files['ura-notes.json'].content);
+  assert.equal(notes.oracles, undefined);
+  assert.equal(notes.life, 'Synthetic profile');
+});

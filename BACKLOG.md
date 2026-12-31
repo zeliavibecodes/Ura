@@ -1,0 +1,33 @@
+# Ura — oracle development backlog
+
+The goal is an observant, symbolically literate personal oracle: the magic comes from the interpretation, not ornate language. Keep the existing visual identity and daily ritual. No framework or build step. No personal details, private almanac, diary, keys, or live reading outputs in this public repository.
+
+## Daily oracle (first milestone)
+
+- [x] D01 — Audit the daily pipeline: the Today headline is a fixed almanac lookup; the optional long reading inherits it; the existing prose rules suppress the voice of a reader.
+- [x] D02 — Build a versioned evidence adapter for the existing almanac. Keep the transiting body, natal target, and aspect distinct; rank day-level contacts, separate longer arcs, account for lunar phase and calendar symbolism, do not invent missing data. Treat the supplied almanac as unverified until D07.
+- [x] D03 — Write a dedicated daily oracle prompt, not a generic advice prompt. Direct, natural English; a short headline, interpretation, observable point of attention, and optional small symbolic act. Show uncertainty and avoid fabricated events. Require evidence references and validate the response before saving. Leave tarot wording unchanged in this milestone.
+- [x] D04 — Wire the new oracle into Today with an explicit reveal. Once revealed, preserve the result on the device, in backups, and in configured sync; never rewrite it after feedback. Existing almanac entries remain available for past/future dates. Keep the manual copy/paste path and relay path.
+- [x] D05 — Incorporate existing private profile, earlier diary observations and feedback, without taking recent loss or other tender material into the prompt. Avoid using notes from the day being read.
+- [ ] D06 — Test a week of actual readings with the owner (including quiet days and conflicting symbols); grade specificity, date sensitivity, prose, symbolic grounding, and personal relevance. No live deployment before this review.
+- [ ] D07 — Audit the private almanac against reliable astronomical/calendrical sources: birth time/place and timezone, chart/houses, transits/orb and exact timing, lunar phase, seasonal index, Four Pillars solar boundaries, calendrical traditions, and year coverage. Requires a private almanac sample or the birth inputs. Do not pretend an astronomical audit is complete based on the public code.
+- [ ] D08 — Replace the finite precomputed calendar with reproducible, date-aware calculations; handle midnight in Japan, actual calendar coverage, missing data, and future dates. Verify against reference fixtures (synthetic and public, never private).
+- [ ] D09 — Introduce a richer, editable private grimoire: enduring biography/values, current intentions, everyday rhythms, boundaries and dated context. Let the owner review what is sent to the model; opt in separately to external sync of new sensitive fields. Prepare the initial profile privately.
+- [ ] D10 — Implement an evening reflection separating resonance, the observable omen, and what actually happened. Track misses as well as hits; avoid interpreting vague statements as confirmed predictions.
+- [ ] D11 — Improve retrieval and longitudinal calibration: use previous outcomes and readings to avoid repetitive themes, measure relevance, and distinguish actual notes from interpretations.
+- [ ] D12 — Refine morning reveal: optional automatic generation at first open, loading/offline behavior, stable archived readings across simultaneous devices, and a small explanation of the decisive symbols on demand. Review on iPhone; preserve existing seal, typography, accessibility and reduced-motion support.
+
+## Tarot and I Ching (after daily review)
+
+- [ ] T01 — Audit spread selection, shuffle/randomness, reversals, card/hexagram data and position-aware interpretation.
+- [ ] T02 — Build a distinct tarot reader prompt: answer the question directly, read imagery, tension, elemental/suit and positional relationships, avoid treating card meanings as a dictionary. Distinguish interpretation from factual assertions about other people.
+- [ ] T03 — Retrieve relevant private grimoire context and earlier readings, with the same tender-data boundary and opt-in.
+- [ ] T04 — Evaluate representative spreads and questions with the owner, including contradictory cards and uncertain outcomes.
+- [ ] T05 — Review rituals/sigils/chapters so the visual symbolism and reflective loop reinforce the experience without unnecessary interface changes.
+
+## Release gates
+
+- Run `node --test tests/*.test.cjs` and syntax checks. Optional browser smoke: `node tests/browser-smoke.cjs` (requires installed Playwright and Chromium; set `CHROMIUM_PATH` if necessary).
+- Use synthetic fixtures in source control. Test private data locally only.
+- Review a real week of reading samples and the iPhone experience; confirm relay and manual fallback.
+- Keep the current production branch intact until approved. Document migration/backward compatibility and the limits of symbolic forecasting.

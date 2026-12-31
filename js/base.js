@@ -1,8 +1,9 @@
 /* Your private file, opened by boot.js: the calendar, the chapters and the messages. */
 const { NAT, DATA, SEALS, D, ARCS, CH, TEXTS, SLOW, PILLARS, TOWARDS, GOD, CLASH, JOIN, RISING, STAR } = ALMANAC;
 /* the days covered, dates, and small helpers */
-const TK = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(new Date()),
-  KEYS = Object.keys(D),
+const tokyoDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tokyo' }).format(new Date()),
+  TK = tokyoDay(),
+  KEYS = Object.keys(D).sort(),
   TODAY = D[TK] ? TK : TK < KEYS[0] ? KEYS[0] : KEYS.at(-1);
 const hour = () =>
   +new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tokyo', hour: '2-digit', hour12: false }).format(new Date());
@@ -21,7 +22,8 @@ const chOf = (k) =>
     0,
     CH.findIndex((c) => k >= c[1] && k <= c[2]),
   );
-const say = (k) => TEXTS[D[k].t],
+const almanacSay = (k) => TEXTS[D[k].t],
+  say = (k) => S.days[k]?.said || S.oracles[k]?.headline || almanacSay(k),
   quiet = (k) => !D[k].ph && D[k].c > 1;
 let sel = TODAY,
   tabOn = 'today',

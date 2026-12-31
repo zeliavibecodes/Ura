@@ -4,6 +4,12 @@ A fortune teller for every day: a message for today, chapters of the year on a c
 
 Open https://zeliavibecodes.github.io/Ura/ in Safari, then Share › Add to Home Screen.
 
+## Daily oracle (development)
+
+The daily oracle reads ranked evidence from the existing almanac and interprets it in a direct personal voice. It can be revealed once per Tokyo date and is then kept with the private notes (including in backups and a separate Gist file, when sync is connected). It is available by relay or the existing copy/paste workflow. The legacy calendar remains a preview for other dates. The initial implementation has not yet been reviewed with a real private almanac; symbolic interpretations are not scientifically reliable forecasts.
+
+See [BACKLOG.md](BACKLOG.md) for the release plan. Run `node --test tests/*.test.cjs` for synthetic tests. The optional `node tests/browser-smoke.cjs` uses Playwright and Chromium; set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`.
+
 ## Your private file
 
 This repository is public, so it holds only the app. The birth chart, the calendar of messages and the diary live in `Ura private.json`, which is opened once on the phone and never committed. Settings › Backup saves a fresh copy.
@@ -32,7 +38,8 @@ The model is `gpt-6.1-terra`. To change it, add `OPENAI_MODEL` in Vercel and red
 | `js/store.js` | Saving on the phone, sync with the Gist, import and export |
 | `js/today.js`, `js/chapters.js`, `js/grimoire.js` | The three tabs |
 | `js/spreads.js`, `js/banish.js` | Card and coin readings; the paper that folds and burns |
-| `js/prompts.js`, `js/write.js` | What ChatGPT is asked, how answers are checked, how they arrive |
+| `js/prompts.js`, `js/write.js` | Chapter and tarot prompts, checks, and relay |
+| `js/oracle.js` | Ranked daily evidence, personal context, oracle prompt and validation |
 | `js/seal.js`, `js/grid.js` | The drawing of the day and the moving lines behind the page |
 | `js/sky.js` | Planets, four pillars, directions, hexagrams |
 | `data/` | Meanings of the 78 cards, and the rites |

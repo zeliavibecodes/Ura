@@ -18,7 +18,7 @@ const store = {
 };
 
 /* S holds your entries by list, then by id. `edited` decides which version is newer. */
-const LISTS = ['draws', 'rites', 'days', 'chapters', 'sigils'];
+const LISTS = ['draws', 'rites', 'days', 'chapters', 'sigils', 'oracles'];
 const S = { gone: store.get('gone') || {}, life: '', lifeEdited: 0 };
 for (const n of LISTS) S[n] = store.get(n) || {};
 Object.assign(S, store.get('life') || {});
@@ -57,8 +57,15 @@ function merge(a, b) {
   for (const [k, t] of Object.entries(b.gone || {})) out.gone[k] = Math.max(out.gone[k] || 0, t);
   for (const n of LISTS) {
     out[n] = { ...(a[n] || {}) };
-    for (const [id, e] of Object.entries(b[n] || {}))
-      if (!out[n][id] || (e.edited || 0) > (out[n][id].edited || 0)) out[n][id] = e;
+    for (const [id, e] of Object.entries(b[n] || {})) {
+      const old = out[n][id];
+      // Daily readings are records of a reveal, not editable notes. If two
+      // devices reveal offline, keep the earlier reveal consistently.
+      if (!old || (n === 'oracles'
+        ? (e.revealedAt || e.edited || Infinity) < (old.revealedAt || old.edited || Infinity) ||
+          ((e.revealedAt || e.edited) === (old.revealedAt || old.edited) && JSON.stringify(sorted(e)) < JSON.stringify(sorted(old)))
+        : (e.edited || 0) > (old.edited || 0))) out[n][id] = e;
+    }
     for (const id of Object.keys(out[n])) {
       const k = n + '/' + id;
       if (!out.gone[k]) continue;
@@ -88,7 +95,11 @@ function take(m) {
 
 /* ---------- your GitHub Gist ---------- */
 const NOTES = 'ura-notes.json',
-  ALM = 'ura-almanac.json';
+  ALM = 'ura-almanac.json',
+  ORACLES = 'ura-oracles.json';
+// Older Ura clients rewrite the notes file without unknown fields. Keep the
+// new immutable readings in their own Gist file, while including them in backups.
+const withoutOracles = ({ oracles, ...rest }) => rest;
 async function gh(method, path, body) {
   let r;
   try {
@@ -137,10 +148,13 @@ function sync() {
     const g = await gh('GET', '/gists/' + SET.gist),
       files = {};
     const far = await fileOf(g, NOTES),
-      m = merge(S, far || {}),
+      farOracles = await fileOf(g, ORACLES),
+      m = merge(S, { ...(far || {}), oracles: farOracles || far?.oracles || {} }),
       changed = !same(m, notes());
     if (changed) take(m);
-    if (!far || !same(m, merge(far, {}))) files[NOTES] = asFile(m);
+    if (!far || !same(withoutOracles(m), withoutOracles(merge(far, {}))))
+      files[NOTES] = asFile(withoutOracles(m));
+    if (!same(m.oracles, farOracles || {})) files[ORACLES] = asFile(m.oracles);
     const alm = await fileOf(g, ALM);
     if (alm && (alm.made || 0) > (ALMANAC?.made || 0)) store.set('almanac', alm);
     else if (ALMANAC && (ALMANAC.made || 0) > (alm?.made || 0)) files[ALM] = asFile(ALMANAC);
@@ -168,7 +182,11 @@ async function connect(key) {
       (await gh('POST', '/gists', {
         description: 'Ura',
         public: false,
-        files: { [NOTES]: asFile(notes()), ...(ALMANAC ? { [ALM]: asFile(ALMANAC) } : {}) },
+        files: {
+          [NOTES]: asFile(withoutOracles(notes())),
+          ...(Object.keys(S.oracles).length ? { [ORACLES]: asFile(S.oracles) } : {}),
+          ...(ALMANAC ? { [ALM]: asFile(ALMANAC) } : {}),
+        },
       }));
     SET.gist = g.id;
     saveSet();

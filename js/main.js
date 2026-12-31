@@ -35,6 +35,10 @@ $$('.tabs button').forEach(
 );
 /* after a sync brought something new; an open sheet is left alone */
 function refresh() {
+  if (tabOn === 'today' && !$('#today').classList.contains('hush')) {
+    $('#line').lastElementChild.textContent = oracleCanReveal(sel) ? 'reveal' : 'read more';
+    message(0);
+  }
   if (!$('#sheet').hidden) return;
   if (tabOn === 'today') extras();
   else if (tabOn === 'chapter') calendar();

@@ -2,6 +2,7 @@ Ura private*.json
 *private*.json
 ura-almanac.json
 ura-notes.json
+ura-oracles.json
 node_modules
 .vercel
 .env*

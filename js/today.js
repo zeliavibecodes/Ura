@@ -38,7 +38,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function message(d = 250) {
   const m = $('#msg');
   m.style.setProperty('--d', (reduced() ? 0 : d) + 'ms');
-  m.innerHTML = words(say(sel));
+  m.innerHTML = words(oracleCanReveal(sel)
+    ? 'Your oracle is waiting.' : say(sel));
 }
 /* first opening of the day: the seal draws itself, one breath, then the message. A tap skips it. */
 async function morning() {
@@ -83,7 +84,7 @@ function extras() {
 function today(from) {
   const n = chOf(sel),
     c = CH[n];
-  $('#line').innerHTML = `<span>${c[3]}</span><span>read more</span>`;
+  $('#line').innerHTML = `<span>${c[3]}</span><span>${oracleCanReveal(sel) ? 'reveal' : 'read more'}</span>`;
   clock();
   extras();
   if (sel === TODAY && store.get('seen') !== TODAY && !from && !reduced()) {
@@ -145,27 +146,114 @@ const prose = (t) =>
       .join(''),
   hd = (t) => `<div class="hd">${t}</div>`;
 const fold = (t, h) => `<details class="fo"><summary>${t}</summary>${h}</details>`;
+/* The reveal is deliberate in this first release: one reading per Tokyo date.
+   The old text remains an almanac preview, not a newly generated prediction. */
+const oracleBusy = new Set();
+function oracleCanReveal(k) {
+  return k === TODAY && k === tokyoDay() && !S.oracles[k] && !S.days[k]?.v;
+}
+function oracleReading(r) {
+  return `<p class="qn" style="margin:0 0 12px;color:var(--ink)">${esc(r.headline)}</p>${prose(r.reading)}
+    ${hd('watch for')}<p class="tx">${esc(r.watch)}</p>${r.ritual ? hd('a small act of magic') + '<p class="tx">' + esc(r.ritual) + '</p>' : ''}`;
+}
+function oracleSheetActive(k) {
+  return !$('#sheet').hidden && $('#rd')?.dataset.oracleDay === k;
+}
+function keepOracle(k, raw, evidence, source) {
+  const r = parseOracle(raw, evidence);
+  if (S.oracles[k]) {
+    if (oracleSheetActive(k)) more();
+    return S.oracles[k]; // another device may have synced while writing
+  }
+  if (!oracleCanReveal(k)) throw new Error('This day is no longer open for a new reading.');
+  const saved = { ...r, version: ORACLE_VERSION, revealedAt: Date.now(), source };
+  put('oracles', k, saved);
+  if (sel === k && tabOn === 'today' && !$('#today').classList.contains('hush')) {
+    $('#line').lastElementChild.textContent = 'read more';
+    message(0);
+    pill();
+  }
+  if (oracleSheetActive(k)) more();
+  return saved;
+}
+async function copyOracle(k, prompt, evidence) {
+  const out = $('#rd');
+  if (!oracleSheetActive(k) || !oracleCanReveal(k)) return;
+  let copied = true;
+  try { await navigator.clipboard.writeText(prompt); } catch { copied = false; }
+  if (!out.isConnected || !oracleSheetActive(k)) return;
+  out.innerHTML = `<p class="tx">${copied ? 'Your question is copied. Paste it into ChatGPT, then paste its reply here.' : 'Copy the question below into ChatGPT, then paste its reply here.'}</p>
+    ${copied ? '' : `<textarea rows="5" readonly aria-label="Question for ChatGPT">${esc(prompt)}</textarea>`}
+    <a class="go ln" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+    <textarea id="oracle-paste" rows="5" style="margin-top:14px" placeholder="The complete reply" aria-label="Oracle reply"></textarea>
+    <button class="go" id="oracle-keep">Keep this reading</button>
+    <button class="txt" id="oracle-cancel">Cancel</button>`;
+  $('#ask').hidden = true;
+  $('#oracle-manual').hidden = true;
+  $('#oracle-keep').onclick = () => {
+    try { keepOracle(k, $('#oracle-paste').value, evidence, 'manual'); }
+    catch (e) { toast(e.message); }
+  };
+  $('#oracle-cancel').onclick = more;
+}
+async function revealOracle(k, evidence, manual = false) {
+  if (!oracleCanReveal(k) || oracleBusy.has(k)) return;
+  if (!evidence.length) return toast('There is no almanac evidence for this day.');
+  const prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1));
+  if (manual || !SET.relay || !SET.word) return copyOracle(k, prompt, evidence);
+  oracleBusy.add(k);
+  if (oracleSheetActive(k)) {
+    $('#ask').disabled = true;
+    $('#ask').textContent = 'Reading the signs…';
+    $('#oracle-manual').hidden = true;
+  }
+  try {
+    let raw = await chatgpt(prompt);
+    // One bounded repair for malformed output. Do not draw new evidence.
+    try { parseOracle(raw, evidence); }
+    catch { raw = await chatgpt(prompt + '\nYour response did not match the required schema or boundaries. Return only the corrected JSON.'); }
+    keepOracle(k, raw, evidence, 'relay');
+  } catch (e) {
+    toast(TROUBLE[e?.code] || e.message || 'The oracle could not be reached. Try again or use ChatGPT directly.');
+  } finally {
+    oracleBusy.delete(k);
+    if (oracleSheetActive(k) && !S.oracles[k]) more();
+  }
+}
 function more() {
   const k = sel,
     d = D[k],
     z = bazi(d),
     mi = monthInfo(k),
     slow = ARCS.filter((a) => k >= a.a && k <= a.b),
-    old = store.get('r8-' + k);
-  sheet(`<h2>${k === TODAY ? 'Today' : long(k)}</h2><div id="rd">${old ? prose(old) : `<p class="qn" style="margin:0 0 6px;color:var(--ink)">${esc(say(k))}</p>`}</div><button class="go" id="ask">${old ? 'Write it again' : 'Write my full reading'}</button><div style="height:22px"></div>
+    old = store.get('r8-' + k),
+    saved = S.oracles[k],
+    evidence = oracleEvidence(ALMANAC, k, EC),
+    can = oracleCanReveal(k) && evidence.length,
+    pending = oracleBusy.has(k);
+  const reading = saved ? oracleReading(saved)
+    : can ? '<p class="tx">Take a breath. Your reading will be kept for today, just as it is revealed.</p>'
+    : oracleCanReveal(k) ? '<p class="tx">There is not enough almanac evidence for a reading today.</p>'
+    : `<p class="tx">From the original almanac.</p><p class="qn" style="margin:0 0 6px;color:var(--ink)">${esc(say(k))}</p>${old ? prose(old) : ''}`;
+  const controls = can ? `<button class="go" id="ask"${pending ? ' disabled' : ''}>${pending ? 'Reading the signs…' : "Reveal today's oracle"}</button>
+    <button class="txt" id="oracle-manual" ${pending || !(SET.relay && SET.word) ? 'hidden' : ''}>Use ChatGPT directly</button>` : '';
+  sheet(`<h2>${k === TODAY ? 'Today' : long(k)}</h2><div id="rd" data-oracle-day="${esc(k)}">${reading}</div>${controls}<div style="height:22px"></div>
  ${fold(
    'The sky',
-   `${EC[k] ? `<p class="tx"><b>${EC[k][0]}.</b> ${EC[k][1]}</p>` : ''}${slow.map((a) => `<p class="tx"><b>${a.p} and your ${a.n === 'rising' ? 'rising sign' : a.n === a.p ? 'birth ' + a.n : a.n}, until ${fmt(a.b, { day: 'numeric', month: 'long' })}.</b> ${SLOW[a.p + '-' + a.n] || ''}</p>`).join('')}${hits(
+   `${EC[k] ? `<p class="tx"><b>${esc(EC[k][0])}.</b> ${esc(EC[k][1])}</p>` : ''}${slow.map((a) => `<p class="tx"><b>${esc(a.p)} and your ${esc(a.n === 'rising' ? 'rising sign' : a.n === a.p ? 'birth ' + a.n : a.n)}, until ${fmt(a.b, { day: 'numeric', month: 'long' })}.</b> ${esc(SLOW[a.p + '-' + a.n] || '')}</p>`).join('')}${hits(
      d,
    )
      .map(
        (x) =>
-         `<p class="tx"><b>${x[0]} ${VB[x[1]]} your ${x[2] === 'rising' ? 'rising sign' : x[2]}.</b> ${HIT[x[2]][tone(x)]}</p>`,
+         `<p class="tx"><b>${esc(x[0])} ${esc(VB[x[1]] || x[1])} your ${esc(x[2] === 'rising' ? 'rising sign' : x[2])}.</b></p>`,
      )
-     .join('')}<p class="tx"><b>Moon in ${d.moon}.</b></p>`,
+     .join('')}<p class="tx"><b>Moon in ${esc(d.moon)}.</b></p>`,
  )}
- ${fold('暦', `<p class="tx"><b>${d.rok}.</b> ${TIME[d.rok]}${d.tags.length ? ` It is also ${d.tags.join(' and ')}, a lucky day to start something.` : ''}</p>`)}
- ${fold('四柱推命', `<div class="pl">${PILLARS.map((p) => `<div><b>${p[1][0]}<br>${p[1][1]}</b><small>${p[0].toLowerCase()}</small></div>`).join('')}</div><p class="tx"><b>${d.gz}, a day of ${z.g[1]}.</b> ${z.g[2]}. ${z.branch}</p>`)}
- ${fold('九星気学', `<p class="tx"><b>${STAR}.</b> Good directions this month: ${mi.good}. ${mi.yu}</p>`)}`);
-  $('#ask').onclick = () => compose($('#ask'), $('#rd'), daily(k), (t) => store.set('r8-' + k, t));
+ ${fold('暦 — Japanese almanac', `<p class="tx"><b>${esc(d.rok)}.</b> ${esc(TIME[d.rok] || '')}${d.tags.length ? ` It is also ${esc(d.tags.join(' and '))}.` : ''}</p>`)}
+ ${fold('四柱推命 — Four Pillars', `<div class="pl">${PILLARS.map((p) => `<div><b>${esc(p[1][0])}<br>${esc(p[1][1])}</b><small>${esc(p[0].toLowerCase())}</small></div>`).join('')}</div><p class="tx"><b>${esc(d.gz)}${z.g ? ', a day of ' + esc(z.g[1]) : ''}.</b> ${esc(z.g?.[2] || '')} ${esc(z.branch)}</p>`)}
+ ${fold('九星気学 — Nine Star Ki', `<p class="tx"><b>${esc(STAR)}.</b> Good directions this month: ${esc(mi.good)}. ${esc(mi.yu)}</p>`)}`);
+  if (can) {
+    $('#ask').onclick = () => revealOracle(k, evidence);
+    $('#oracle-manual').onclick = () => revealOracle(k, evidence, true);
+  }
 }

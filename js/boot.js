@@ -19,6 +19,7 @@ const APP = [
   'js/grid.js',
   'js/today.js',
   'js/prompts.js',
+  'js/oracle.js',
   'js/write.js',
   'js/chapters.js',
   'js/grimoire.js',

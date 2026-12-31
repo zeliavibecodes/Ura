@@ -24,44 +24,6 @@ const BG = '\n\nBACKGROUND, for you only. Let it shape the mood and never mentio
 /* notes about a loss stay in her diary: they are never sent, and never shown again on their own */
 const TENDER =
   /\b(cat|dog|pets?|vet|died|dies|dying|dead|death|passed away|funeral|ashes|cremat\w*|grie[fv]\w*|mourn\w*|loss|miss (her|him))\b/i;
-const lately = (k) => {
-  const l = Object.keys(S.days)
-      .filter((x) => x <= k && S.days[x].line && !TENDER.test(S.days[x].line))
-      .sort()
-      .slice(-4)
-      .map((x) => S.days[x].line),
-    a = S.chapters[chOf(k) + 1]?.answer;
-  return (
-    (a ? `Something on her mind these weeks: ${a}\n` : '') +
-    (l.length ? `Things she noted lately: ${l.join(' | ')}\n` : '')
-  );
-};
-const dayKind = (k) => {
-  const m = k.slice(5),
-    w = dt(k).getUTCDay();
-  return m >= '12-29' || m <= '01-03'
-    ? 'the New Year holidays, so nothing about the office'
-    : w === 0 || w === 6
-      ? 'the weekend, so nothing about the office'
-      : 'a working day';
-};
-const daily = (k) => {
-  const d = D[k],
-    c = CH[chOf(k)];
-  return (
-    STYLE() +
-    BG +
-    `Her life at the moment: ${c[4]}\nWhat today is about: ${say(k)}\nThe part of life in focus: ${area(d)}\n${
-      hits(d).length
-        ? 'The mood: ' +
-          hits(d)
-            .map((x) => HIT[x[2]][tone(x)])
-            .join(' ') +
-          '\n'
-        : ''
-    }It is ${fmt(k, { weekday: 'long' })}, ${dayKind(k)}.\n${lately(k)}\nTASK\nWrite one or two paragraphs, 80 to 110 words in all. Begin with how today feels for her, let that lead to one thing worth doing or enjoying today, and end warmly.`
-  );
-};
 const SUITS = ['Wands', 'Cups', 'Swords', 'Pentacles'],
   SUITOF = ['action and ambition', 'feelings and relationships', 'thinking and conflict', 'money, work and the body'];
 const card = (i) => ({ n: TAROT[i][0], up: TAROT[i][1], rv: TAROT[i][2], look: TAROT[i][3] }),
