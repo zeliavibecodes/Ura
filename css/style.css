@@ -998,10 +998,20 @@ input::placeholder {
 #pill {
   background: color-mix(in srgb, var(--paper) 90%, transparent);
 }
-.lg .nt {
+.lg .fav,
+.lg .gen {
   width: 11px;
   height: 11px;
-  background: color-mix(in srgb, var(--ink) 26%, var(--paper));
+}
+.fav {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.gen {
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 42%, transparent) 0 1px, transparent 1px 5px);
+}
+.lg .gen {
+  background-size: 11px 11px;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 #bt:focus {
   outline: none;

@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const RELEASE = 'claude-1';
+const RELEASE = 'days-1';
 
 let ALMANAC = null;
 try {
@@ -20,6 +20,7 @@ const APP = [
   'js/base.js',
   'js/seal.js',
   'js/sky.js',
+  'js/days.js',
   'js/grid.js',
   'js/today.js',
   'js/prompts.js',

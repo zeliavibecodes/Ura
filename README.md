@@ -60,6 +60,7 @@ The model is `gpt-6.1-terra`. To change it, add `OPENAI_MODEL` in Vercel and red
 | `js/claude.js`, `tools/claude.py` | The version inside Claude: asking Claude, saving to the account, building the page |
 | `js/tarot.js` | Fixed shuffle, tarot evidence, personal context, interpretation and validation |
 | `js/oracle.js` | Ranked daily evidence, personal context, oracle prompt and validation |
+| `js/days.js` | Picks the few days a month that stand out and what to say about them |
 | `js/seal.js`, `js/grid.js` | The drawing of the day and the moving lines behind the page |
 | `js/sky.js` | Planets, four pillars, directions, hexagrams |
 | `data/` | Meanings of the 78 cards, and the rites |

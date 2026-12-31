@@ -13,12 +13,12 @@ function calendar() {
       s += `<i>${d}</i>`;
       continue;
     }
-    const p = dayHasNote(S.days[k]) ? 26 : 0;
-    s += `<button data-k="${k}" class="${k === TODAY ? 'now' : ''}${CH.some((c) => c[1] === k) ? ' st' : ''}" style="background:color-mix(in srgb,var(--ink) ${p}%,transparent)" aria-label="${fmt(k, { day: 'numeric', month: 'long' })}${x.ph ? ', ' + x.ph + ' moon' : ''}"><span class="n">${d}</span>${x.ph ? `<span class="mk ${EC[k] ? 'ecl' : x.ph}"></span>` : ''}</button>`;
+    const so = STANDOUT[k];
+    s += `<button data-k="${k}" class="${k === TODAY ? 'now' : ''}${CH.some((c) => c[1] === k) ? ' st' : ''}${so ? (so.good ? ' fav' : ' gen') : ''}" aria-label="${fmt(k, { day: 'numeric', month: 'long' })}${x.ph ? ', ' + x.ph + ' moon' : ''}${so ? (so.good ? ', in your favour' : ', go gently') : ''}"><span class="n">${d}</span>${x.ph ? `<span class="mk ${EC[k] ? 'ecl' : x.ph}"></span>` : ''}</button>`;
   }
   for (let i = 1; (f + n + i - 1) % 7; i++) s += `<i>${i}</i>`;
   $('#cal').innerHTML =
-    `<div class="mb"><button data-m="-1" aria-label="Month before"${mon <= KEYS[0].slice(0, 7) ? ' disabled' : ''}>${CHEV(-1)}</button><b>${fmt(mon + '-01', { month: 'long', year: 'numeric' })}</b><button data-m="1" aria-label="Month after"${mon >= KEYS.at(-1).slice(0, 7) ? ' disabled' : ''}>${CHEV(1)}</button></div><div class="dw">${[...'MTWTFSS'].map((d) => `<span>${d}</span>`).join('')}</div><div class="gd">${s}</div><div class="lg"><span><i class="nt"></i>your notes</span><span><i class="mk new"></i>new moon</span><span><i class="mk full"></i>full</span><span><i class="mk ecl"></i>eclipse</span><span><i class="bx"></i>chapter starts</span></div>`;
+    `<div class="mb"><button data-m="-1" aria-label="Month before"${mon <= KEYS[0].slice(0, 7) ? ' disabled' : ''}>${CHEV(-1)}</button><b>${fmt(mon + '-01', { month: 'long', year: 'numeric' })}</b><button data-m="1" aria-label="Month after"${mon >= KEYS.at(-1).slice(0, 7) ? ' disabled' : ''}>${CHEV(1)}</button></div><div class="dw">${[...'MTWTFSS'].map((d) => `<span>${d}</span>`).join('')}</div><div class="gd">${s}</div><div class="lg"><span><i class="fav"></i>in your favour</span><span><i class="gen"></i>go gently</span><span><i class="mk new"></i>new moon</span><span><i class="mk full"></i>full</span><span><i class="mk ecl"></i>eclipse</span><span><i class="bx"></i>chapter starts</span></div>`;
   chapters();
 }
 const inMonth = () => CH.map((c, i) => i).filter((i) => CH[i][2] >= mon + '-01' && CH[i][1] <= mon + '-31');

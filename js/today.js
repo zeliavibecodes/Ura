@@ -74,8 +74,10 @@ $('#today').addEventListener('click', () => {
 });
 const riteOn = (k) => RITES.filter((r) => r[1] === k && (r[3] !== 'Wheel of the year' || store.get('wheel')));
 function extras() {
-  const e = S.days[sel];
+  const e = S.days[sel],
+    so = STANDOUT[sel];
   $('#extra').innerHTML =
+    (so ? `<div class="rw"><small>${so.good ? 'in your favour' : 'go gently'}</small><b>${esc(so.text)}</b></div>` : '') +
     (dayHasNote(e)
       ? `<div class="rw"><small>${esc(dayNoteLabel(e))}${Number.isFinite(e.oracleRevealedAt) && !reflectionMatches(e, S.oracles[sel]) ? ' · different saved reading' : ''}</small>${e.line ? `<b>${esc(e.line)}</b>` : ''}</div>`
       : '') + riteOn(sel).map(riteRow).join('');
