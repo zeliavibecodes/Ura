@@ -37,6 +37,9 @@ test('direct spread-specific prompt weighs conflict, protects against mindreadin
   assert.match(p,/Answer her question in the very first sentence/);
   assert.match(p,/Read the situation and obstacle against each other/);
   assert.match(p,/contradictions/);
+  assert.match(p,/without using the personal portrait/);
+  assert.match(p,/every central claim, including the advice, can be traced/);
+  assert.match(p,/core interpretation would remain recognizable/);
   assert.match(p,/I value creative autonomy/);
   assert.doesNotMatch(p,/My pet died|OLD LEGACY/);
   assert.ok(p.length < 14000);

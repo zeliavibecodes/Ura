@@ -29,7 +29,7 @@ The goal is an observant, symbolically literate personal oracle: the magic comes
 - [ ] T01 — Audit spread selection, shuffle/randomness, reversals, card/hexagram data and position-aware interpretation. Tarot shuffle, orientation and position audit complete; independent I Ching/classical text and full deck data audit remain.
 - [x] T02 — Build a distinct tarot reader prompt: answer the question directly, read imagery, tension, elemental/suit and positional relationships, avoid treating card meanings as a dictionary. Distinguish interpretation from factual assertions about other people.
 - [x] T03 — Retrieve relevant private grimoire context and earlier readings, with the same tender-data boundary and opt-in. Prior question/context only; no prior generated claims. Shared editable grimoire replaces About you; legacy data retained.
-- [ ] T04 — Evaluate representative spreads and questions with the owner, including contradictory cards and uncertain outcomes.
+- [ ] T04 — Evaluate representative spreads and questions with the owner, including contradictory cards and uncertain outcomes. First three-card reading and traditional-meaning comparison reviewed and approved. Added a symbol-first interpretation check: context can personalize the meaning but cannot change the core meaning or soften difficult cards into generic advice. Continue by ordinary use; no mandatory ratings.
 - [ ] T05 — Review rituals/sigils/chapters so the visual symbolism and reflective loop reinforce the experience without unnecessary interface changes.
 
 ## Release gates
