@@ -3,7 +3,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-const RELEASE = 'iching-1';
+const RELEASE = 'chapter-1';
 
 let ALMANAC = null;
 try {
@@ -25,6 +25,7 @@ const APP = [
   'js/tarot.js',
   'js/iching.js',
   'js/write.js',
+  'js/chapter-reader.js',
   'js/chapters.js',
   'js/grimoire.js',
   'js/spreads.js',

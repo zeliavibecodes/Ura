@@ -38,16 +38,16 @@ async function compose(b, out, prompt, done, faults = FAULTS, strict = false) {
     const f = faults(t);
     if (f.length)
       try {
-        const u = await chatgpt(
-          prompt +
-            `\n\nYour first version was:\n${t}\n\nWrite it again, because ${f.join(' and ')}. Reply with the new version only.`,
-        );
+        const instruction = `\n\nWrite it again, because ${f.join(' and ')}. Reply with the new version only.`;
+        const prior = `\n\nYour first version was:\n${t}`;
+        const retry = prompt + (prompt.length + prior.length + instruction.length <= 14000 ? prior : '') + instruction;
+        const u = await chatgpt(retry);
         if (faults(u).length <= f.length) t = u;
       } catch (e) {}
     if (strict && faults(t).length) {
       out.innerHTML = was;
       b.textContent = old;
-      msg = 'The reading did not match your spread. Tap to try again.';
+      msg = 'The reading did not follow its instructions. Tap to try again.';
     } else show(b, out, t, done);
   } catch (e) {
     out.innerHTML = was;

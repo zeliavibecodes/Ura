@@ -18,6 +18,8 @@ In **Settings → Personal grimoire**, you can edit an identity, world, rhythms,
 
 I Ching now uses the received Zhou Yi classical text and James Legge’s public-domain 1882 translation, with traditional Images, actual changing statements, and the relating figure. It interprets the primary situation and all moving lines, using the special statements for all-changing Heaven and Earth. The relating figure is conditional, not an inevitable prediction. Open Classical text under a cast to inspect the historical source; see [text attribution and limitations](data/ICHING-SOURCES.md). The coin ritual and existing readings are preserved.
 
+Chapters keep the seven date ranges, titles, closing ritual and saved notes from the imported almanac. Opening readings synthesize sustained non-lunar contacts, overlapping longer arcs, lunar milestones, contrasting natal themes and actual date windows. Missing dates are explicitly recorded. Generate a reading even without supplying an intention. The prewritten chapter overview remains available in a collapsed section, but is not used as evidence. Closing reflections use the person's dated observations and own reflection; wishes remain wishes, and generated predictions are excluded from the reflection prompt. Chapter reading dates are retained to distinguish a later reread. Sensitive notes stay local and are not included in either generated reading.
+
 See [BACKLOG.md](BACKLOG.md) for the release plan. Run `node --test tests/*.test.cjs` for synthetic tests. The optional `node tests/browser-smoke.cjs` uses Playwright and Chromium; set `CHROMIUM_PATH` if Chromium is not at `/usr/bin/chromium`.
 
 ## Your private file

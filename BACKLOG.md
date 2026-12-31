@@ -40,6 +40,14 @@ The goal is an observant, symbolically literate personal oracle: the magic comes
 - [x] I04 — Show the two actual figures and optional classical reference text; no extra steps in the normal ritual.
 - [ ] I05 — Review representative real questions and actual mobile/manual experience, particularly conflicting lines and no-change casts; refine through ordinary use.
 
+## Chapters
+
+- [x] C01 — Audit seven existing private date ranges and actual day coverage; retain the period names, dates and rituals. The first period starts before its available daily data; evidence reports that gap. No symbolic event is invented to explain the boundaries.
+- [x] C02 — Aggregate real non-lunar contacts by active runs and early/middle/late windows, longer arcs, lunar milestones and mixed natal themes. Counts are coverage, not a score. Dedicated source-first chapter prompt and direct prose.
+- [x] C03 — Shared non-sensitive grimoire, optional current intention, previous actual closing and past observations. No forced journaling, no old generated prediction as evidence. Old chapter overview stays accessible; saved readings remain readable.
+- [x] C04 — Dedicated closing reflection using reported events and explicit notes only; intentions/wishes remain aspirations; no retroactive prediction matching. Correct final-evening and overdue chapter handling; preserve closing seal and ceremony.
+- [ ] C05 — Review an actual chapter reading with the owner and validate mobile UI; refine through normal use. Keep automated delivery separate.
+
 ## Release gates
 
 - Run `node --test tests/*.test.cjs` and syntax checks. Optional browser smoke: `node tests/browser-smoke.cjs` (requires installed Playwright and Chromium; set `CHROMIUM_PATH` if necessary).

@@ -33,36 +33,38 @@ function chapters() {
     .map((i) => {
       const c = CH[i],
         m = S.chapters[i + 1];
-      return `${hd(`${dm(c[1])} to ${dm(c[2])}`)}<h2 class="nm">${c[0]}</h2><p class="sb">${c[3]}</p><p class="tx">${c[4]}</p><p class="tx">${c[5]} ${c[6]}</p><button class="qa" data-ch="${i}"><b>${c[7]}</b>${m?.answer ? `<span>${esc(m.answer)}</span>` : ''}</button>${m?.reading ? prose(m.reading) : ''}${EARLIER[i] != null && (S.chapters[EARLIER[i] + 1]?.closing || S.chapters[EARLIER[i] + 1]?.answer) && c[1] <= TODAY ? `${hd(i === 5 ? 'what you wrote last winter' : 'what you wrote this summer')}<p class="qn" style="margin:0 0 18px">${esc(S.chapters[EARLIER[i] + 1].closing || S.chapters[EARLIER[i] + 1].answer)}</p>` : ''}${c[1] <= TODAY ? `<button class="rw" data-end="${i}"><b>${m?.closed ? 'How it ended' : ended(i) ? 'Close this chapter' : 'So far'}</b><small>${m?.closed ? 'closed ' + dm(m.closed) : ended(i) ? 'look back over the last weeks' : 'your notes until now'}</small></button>` : ''}`;
+      const prior = m?.reading ? (m.readingAsOf ? hd('read ' + dm(m.readingAsOf)) : hd('saved reading')) + prose(m.reading) : '';
+      const legacy = `<details class="fo"><summary>Original chapter overview</summary><p class="tx">${esc(c[4])}</p><p class="tx">${esc(c[5])} ${esc(c[6])}</p></details>`;
+      return `${hd(`${dm(c[1])} to ${dm(c[2])}`)}<h2 class="nm">${esc(c[0])}</h2><p class="sb">${esc(c[3])}</p>${prior}<button class="qa" data-ch="${i}"><b>${m?.reading ? 'Open chapter reading' : 'Read this chapter'}</b><span>${m?.answer ? esc(m.answer) : esc(c[7])}</span></button>${legacy}${c[1] <= TK ? `<button class="rw" data-end="${i}"><b>${m?.closed ? 'How it ended' : ended(i) ? 'Close this chapter' : 'So far'}</b><small>${m?.closed ? 'closed ' + dm(m.closed) : ended(i) ? 'look back over the last weeks' : 'your notes until now'}</small></button>` : ''}`;
     })
     .join('');
 }
-$('#chs').onclick = (e) => {
+document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-ch]');
   if (b) answer(+b.dataset.ch);
-};
+});
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-end]');
   if (b) ending(+b.dataset.end);
 });
 
 /* ---------- the end of a chapter ---------- */
-const EARLIER = { 5: 0, 6: 4 };
-const ended = (i) => TODAY >= CH[i][2],
+const ended = (i) => TK > CH[i][2] || (TK === CH[i][2] && hour() >= 17),
   inCh = (n, i) =>
     Object.keys(S[n])
-      .filter((k) => k.slice(0, 10) >= CH[i][1] && k.slice(0, 10) <= CH[i][2])
+      .filter((k) => k.slice(0, 10) >= CH[i][1] && k.slice(0, 10) <= CH[i][2] && k.slice(0, 10) <= TK)
       .sort(),
   wrote = (i) =>
-    !!S.chapters[i + 1]?.answer ||
+    !!S.chapters[i + 1]?.answer || !!S.chapters[i + 1]?.reading ||
     inCh('days', i).length > 0 ||
     inCh('sigils', i).length > 0 ||
     inCh('draws', i).length > 0;
 /* which chapter is waiting to be closed: today's on its last evening, or the one before for two weeks if you wrote in it */
 function toClose() {
   const n = chOf(TODAY);
-  if (TODAY === CH[n][2] && hour() >= 17 && !S.chapters[n + 1]?.closed) return n;
-  if (n > 0 && gap(CH[n - 1][2], TODAY) <= 14 && !S.chapters[n]?.closed && wrote(n - 1)) return n - 1;
+  if (TK === CH[n][2] && hour() >= 17 && !S.chapters[n + 1]?.closed) return n;
+  for(let i=n;i>=0&&gap(CH[i][2],TK)<=14;i--)
+    if(ended(i)&&!S.chapters[i+1]?.closed&&wrote(i)) return i;
   return -1;
 }
 /* the mark: a circle with one spoke per day. The line reaches the edge on true days and falls towards the middle on the others. */
@@ -187,19 +189,20 @@ function ending(i) {
     m = S.chapters[i + 1] || {},
     done = ended(i),
     ds = inCh('days', i).filter((k) => dayHasNote(S.days[k])),
-    lines = ds.filter((k) => S.days[k].line && !TENDER.test(S.days[k].line)),
-    sg = inCh('sigils', i),
-    dr = inCh('draws', i).filter((k) => S.draws[k].q);
-  sheet(`<h2>${done ? c[0] + (TODAY === c[2] ? ' ends today' : ' has ended') : c[0] + ', so far'}</h2><p>${dm(c[1])} to ${dm(c[2])}</p><canvas id="mk" aria-hidden="true"></canvas>
- ${m.answer ? hd('at the start') + `<p class="tx">${c[7]}</p><p class="qn" style="margin:0">${esc(m.answer)}</p>` : ''}${lines.length ? hd('along the way') + lines.map((k) => `<div class="rw"><small>${dm(k)}</small><span>${esc(S.days[k].line)}</span></div>`).join('') : ''}${sg.length ? hd('what you wanted to begin') + sg.map((k) => `<div class="rw"><small>${dm(k)}</small><b>${esc(S.sigils[k].wish)}</b></div>`).join('') : ''}${dr.length ? hd('what you asked the cards') + dr.map((k) => `<div class="rw"><small>${dm(dayOfDraw(k))}</small><b>${esc(S.draws[k].q)}</b></div>`).join('') : ''}
- ${done ? `${hd('now')}<h2>What changed?</h2><textarea id="cl" rows="5" placeholder="Write freely" aria-label="What changed?">${esc(m.closing || '')}</textarea><button class="go" id="ks">${m.closed ? 'Keep' : 'Close this chapter'}</button><div id="rd" style="margin-top:22px">${m.ending ? prose(m.ending) : ''}</div><button class="txt" id="ask">${m.ending ? 'Write it again' : 'Write the ending for me'}</button>` : ''}`);
+    lines = ds.filter((k) => oracleSafe(S.days[k].line, 280)),
+    sg = inCh('sigils', i).filter(k=>oracleSafe(S.sigils[k].wish,180)),
+    dr = inCh('draws', i).filter((k) => oracleSafe(S.draws[k].q,300));
+  sheet(`<h2>${done ? c[0] + (TK === c[2] ? ' ends today' : ' has ended') : c[0] + ', so far'}</h2><p>${dm(c[1])} to ${dm(c[2])}</p><canvas id="mk" aria-hidden="true"></canvas>
+ ${m.reading ? hd(m.readingAsOf ? 'reading · ' + dm(m.readingAsOf) : 'saved reading') + prose(m.reading) : ''}
+ ${oracleSafe(m.answer,1000) ? hd('your intention') + `<p class="tx">${c[7]}</p><p class="qn" style="margin:0">${esc(m.answer)}</p>` : ''}${lines.length ? hd('along the way') + lines.map((k) => `<div class="rw"><small>${dm(k)}</small><span>${esc(S.days[k].line)}</span></div>`).join('') : ''}${sg.length ? hd('what you wanted to begin') + sg.map((k) => `<div class="rw"><small>${dm(k)}</small><b>${esc(S.sigils[k].wish)}</b></div>`).join('') : ''}${dr.length ? hd('what you asked the cards') + dr.map((k) => `<div class="rw"><small>${dm(dayOfDraw(k))}</small><b>${esc(S.draws[k].q)}</b></div>`).join('') : ''}
+ ${done ? `${hd('now')}<h2>What changed?</h2><textarea id="cl" rows="5" maxlength="2000" placeholder="Write freely" aria-label="What changed?">${esc(m.closing || '')}</textarea><p class="tx">Sensitive notes remain in your diary and are not included in the generated reflection.</p><button class="go" id="ks">${m.closed ? 'Keep' : 'Close this chapter'}</button><div id="rd" style="margin-top:22px">${m.ending ? prose(m.ending) : ''}</div><button class="txt" id="ask">${m.ending ? 'Write it again' : 'Write the ending for me'}</button>` : ''}`);
   drawMark($('#mk'), i);
   if (!done) return;
   const keep = (x) =>
     put('chapters', String(i + 1), { ...S.chapters[i + 1], name: c[0], closing: $('#cl').value.trim(), ...x });
   $('#ks').onclick = () => {
     const first = !m.closed;
-    keep({ closed: m.closed || TODAY });
+    keep({ closed: m.closed || TK });
     close();
     if (first) cross(i);
     else if (tabOn === 'chapter') {
@@ -209,15 +212,10 @@ function ending(i) {
   };
   $('#ask').onclick = () => {
     keep({});
-    const x = $('#cl').value.trim();
-    compose(
-      $('#ask'),
-      $('#rd'),
-      STYLE() +
-        BG +
-        `The last weeks, ${fmt(c[1], { day: 'numeric', month: 'long' })} to ${fmt(c[2], { day: 'numeric', month: 'long' })}: ${c[4]}\n${m.answer ? `At the start she was asked "${c[7]}" and wrote: ${m.answer}\n` : ''}${lines.length ? `What she noted, in order: ${lines.map((k) => S.days[k].line).join(' | ')}\n` : ''}${sg.length ? `What she wished for: ${sg.map((k) => S.sigils[k].wish).join(' | ')}\n` : ''}${x ? `What she says has changed: ${x}\n` : ''}\nTASK\nLook back over these weeks with her in two paragraphs, 120 to 150 words in all. Tell it as a small story, from where she was to where she is now, using only what she wrote and saying each thing in full. If she wrote little, keep it short and make nothing up. End with one thing worth keeping.`,
-      (t) => put('chapters', String(i + 1), { ...S.chapters[i + 1], name: c[0], ending: t }),
-    );
+    const reflection = chapterReflection(S, i + 1, {from:c[1],to:c[2]}, TK);
+    compose($('#ask'), $('#rd'), chapterEndingPrompt(reflection),
+      (t) => put('chapters', String(i + 1), { ...S.chapters[i + 1], name: c[0], ending: t, endingReaderVersion: CHAPTER_READER_VERSION }),
+      chapterFaults, true);
   };
 }
 /* closing: you travel down the tunnel into the next chapter */
@@ -257,7 +255,7 @@ function answer(i) {
   const c = CH[i],
     m = S.chapters[i + 1] || {};
   sheet(
-    `<h2>${c[7]}</h2><p>${c[4]}</p><textarea id="an" rows="6" placeholder="Write freely" aria-label="Your answer">${esc(m.answer || '')}</textarea><button class="go" id="ks">Keep</button><div id="rd" style="margin-top:22px">${m.reading ? prose(m.reading) : ''}</div><button class="txt" id="ask">${m.reading ? 'Write it again' : 'Write about these weeks for me'}</button>`,
+    `<h2>${esc(c[0])}</h2><p>${dm(c[1])} to ${dm(c[2])}</p><label class="hd" for="an">Optional intention</label><p class="tx">${esc(c[7])}</p><textarea id="an" rows="4" maxlength="1000" placeholder="Anything on your mind? (optional)" aria-label="Your intention">${esc(m.answer || '')}</textarea><button class="txt" id="ks">Keep intention</button><div id="rd" style="margin-top:22px">${m.reading ? prose(m.reading) : ''}</div><button class="go" id="ask">${m.reading ? 'Read again' : 'Read these weeks'}</button>`,
   );
   const keep = () => {
     const v = $('#an').value.trim();
@@ -274,18 +272,18 @@ function answer(i) {
   };
   $('#ask').onclick = () => {
     keep();
-    const a = S.chapters[i + 1]?.answer;
-    compose(
-      $('#ask'),
-      $('#rd'),
-      STYLE() +
-        BG +
-        `Her life in these weeks, ${fmt(c[1], { day: 'numeric', month: 'long' })} to ${fmt(c[2], { day: 'numeric', month: 'long' })}: ${c[4]} ${c[5]}\nWhat helps: ${c[6]}\n${a ? `Something on her mind: ${a}\n` : ''}${CH[i - 1] && S.chapters[i]?.closing ? `What changed for her just before: ${S.chapters[i].closing}\n` : ''}\nTASK\nWrite about these weeks in two paragraphs, 120 to 150 words in all. ${a ? 'Start from what is on her mind, said in full.' : 'Start with how these weeks feel for her.'} Then say what will make them easier, and what she can look forward to.`,
+    let prompt;
+    try {
+      const evidence = chapterEvidence(ALMANAC, c, EC);
+      const situation = TK >= c[1] && TK <= c[2] ? getOracleSituation(TK) : '';
+      prompt = chapterPrompt(evidence, TK, chapterContext(S, i + 1, evidence, TK, store.get('oracle-profile'), situation));
+    } catch (e) { return toast(e.message || 'This chapter could not be read.'); }
+    compose($('#ask'), $('#rd'), prompt,
       (t) => {
-        put('chapters', String(i + 1), { ...S.chapters[i + 1], reading: t, name: c[0] });
+        put('chapters', String(i + 1), { ...S.chapters[i + 1], reading: t, name: c[0], readingAsOf: TK, readerVersion: CHAPTER_READER_VERSION });
         if (tabOn === 'chapter') chapters();
-      },
-    );
+        else if (tabOn === 'grim') grim();
+      }, chapterFaults, true);
   };
 }
 function month(n) {

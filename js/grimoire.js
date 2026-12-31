@@ -111,7 +111,7 @@ function grim() {
   const sg = Object.keys(S.sigils).sort().reverse(),
     nx = RITES.filter((r) => r[1] >= TODAY && (r[3] !== 'Wheel of the year' || store.get('wheel'))).slice(0, 3),
     dn = Object.keys(S.days).filter((k) => dayHasNote(S.days[k])).length,
-    cn = Object.keys(S.chapters).filter((k) => S.chapters[k].answer || S.chapters[k].closed).length,
+    cn = Object.keys(S.chapters).filter((k) => S.chapters[k].answer || S.chapters[k].reading || S.chapters[k].closed).length,
     wn = Object.keys(S.draws).length,
     rn = Object.keys(S.rites).length;
   const row = (id, a, b) => `<button class="rw" data-g="${id}"><b>${a}</b><small>${b}</small></button>`,
@@ -225,8 +225,8 @@ const KEPT = {
     listSheet(
       'Chapters',
       CH.map((c, i) =>
-        S.chapters[i + 1]?.answer || S.chapters[i + 1]?.closed
-          ? `<button class="rw ch" data-end="${i}"><canvas data-i="${i}"></canvas><span><small>${dm(c[1])} to ${dm(c[2])}</small><b>${c[0]}</b><small>${S.chapters[i + 1].closed ? 'closed' : 'open'}</small></span></button>`
+        S.chapters[i + 1]?.answer || S.chapters[i + 1]?.reading || S.chapters[i + 1]?.closed
+          ? `<button class="rw ch" ${c[1] > TK ? `data-ch="${i}"` : `data-end="${i}"`}><canvas data-i="${i}"></canvas><span><small>${dm(c[1])} to ${dm(c[2])}</small><b>${c[0]}</b><small>${S.chapters[i + 1].closed ? 'closed' : 'open'}</small></span></button>`
           : '',
       ).join(''),
       'Nothing here yet.',
