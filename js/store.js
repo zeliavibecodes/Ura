@@ -142,8 +142,9 @@ function merge(a, b) {
     for (const [id, e] of Object.entries(b[n] || {})) {
       const old = out[n][id];
       // Daily readings are records of a reveal, not editable notes. If two
-      // devices reveal offline, keep the earlier reveal consistently.
-      if (!old || (n === 'oracles'
+      // devices reveal offline, keep the earlier reveal consistently. The one
+      // different reading she may ask for each day replaces the first.
+      if (!old || (n === 'oracles' && !!e.first !== !!old.first ? !!e.first : n === 'oracles'
         ? (e.revealedAt || e.edited || Infinity) < (old.revealedAt || old.edited || Infinity) ||
           ((e.revealedAt || e.edited) === (old.revealedAt || old.edited) && JSON.stringify(sorted(e)) < JSON.stringify(sorted(old)))
         : (e.edited || 0) > (old.edited || 0))) out[n][id] = e;

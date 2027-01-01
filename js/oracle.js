@@ -79,7 +79,7 @@ function oracleContactRun(days, k, h) {
 }
 
 
-function oracleEvidence(almanac, k, eclipses = {}) {
+function oracleEvidence(almanac, k, eclipses = {}, wide = false) {
   const d = almanac.D?.[k];
   if (!d) return [];
   const result = [], seal = almanac.SEALS?.[k];
@@ -111,18 +111,19 @@ function oracleEvidence(almanac, k, eclipses = {}) {
   let lunar = 0;
   const fast = fastContacts.filter(({ h }) => h[0] !== 'Moon' || ++lunar <= lunarLimit).slice(0, 4);
   const slow = contacts.filter(({ h }) => !ORACLE_FAST.has(h[0])).slice(0, 3);
-  for (const { h: [moving, aspect, natal], proximity, run } of [...fast, ...slow]) {
+  const addContact = (id, { h: [moving, aspect, natal], proximity, run }) => {
     const movingSign = moving === 'Moon' && ORACLE_SIGNS.includes(d.moon)
       ? d.moon : oracleSign(seal?.[ORACLE_PLANETS.indexOf(moving)], true);
     const natalSign = natal === 'rising' ? almanac.RISING : oracleSign(almanac.NAT?.[ORACLE_PLANETS.indexOf(natal)]);
-    add('contact-' + (result.length + 1), ORACLE_FAST.has(moving) ? 'daily contact' : 'background contact', {
+    add(id, ORACLE_FAST.has(moving) ? 'daily contact' : 'background contact', {
       moving, movingSymbolism: ORACLE_BODIES[moving], aspect: ORACLE_ASPECTS[aspect],
       natalTarget: natal, natalSymbolism: ORACLE_BODIES[natal], listedRun: run,
       movingPlacement: oraclePlacement(movingSign, almanac.RISING),
       natalPlacement: oraclePlacement(natalSign, almanac.RISING),
       ...(proximity == null ? {} : { proximityRank: proximity }),
     });
-  }
+  };
+  [...fast, ...slow].forEach((c, i) => addContact('contact-' + (i + 1), c));
   // A shared natal target is a symbolic thread, not independent proof of a prediction.
   const contactGroups = new Map();
   for (const contact of result) {
@@ -165,6 +166,8 @@ function oracleEvidence(almanac, k, eclipses = {}) {
     rokuyo: String(d.rok || '').slice(0, 40),
     tags: Array.isArray(d.tags) ? d.tags.filter((t) => typeof t === 'string').slice(0, 6).map(t => t.slice(0, 80)) : [],
   });
+  // Real contacts beyond the usual limit, for days when the first ones were just read.
+  if (wide) contacts.filter(c => !fast.includes(c) && !slow.includes(c)).forEach((c, i) => addContact('more-' + (i + 1), c));
   return result;
 }
 
@@ -173,10 +176,11 @@ function oracleEvidence(almanac, k, eclipses = {}) {
 // IDs are never renumbered: a saved reading can always be traced to its full evidence.
 function oracleCited(almanac, oracles, k, eclipses, days) {
   const bodies = new Set(), signals = new Set(), contacts = new Set();
-  for (let i = 1; i <= days; i++) {
+  // day 0 only exists when she asks for a different reading today
+  for (let i = 0; i <= days; i++) {
     const date = oracleDateShift(k, -i), cited = oracles?.[date]?.evidenceIds;
     if (!Array.isArray(cited)) continue;
-    const all = new Map(oracleEvidence(almanac, date, eclipses).map(s => [s.id, s]));
+    const all = new Map(oracleEvidence(almanac, date, eclipses, true).map(s => [s.id, s]));
     for (const id of cited) {
       const s = all.get(id);
       if (!s) continue;
@@ -192,14 +196,15 @@ function oracleCited(almanac, oracles, k, eclipses, days) {
   return { bodies, signals, contacts };
 }
 function oracleFresh(almanac, oracles, k, eclipses = {}) {
-  const all = oracleEvidence(almanac, k, eclipses);
+  const all = oracleEvidence(almanac, k, eclipses, true), usual = all.filter(s => !s.id.startsWith('more-'));
   const isContact = s => s.kind === 'daily contact' || s.kind === 'background contact';
   // Strict first. On quiet days allow a planet to return, but never the very same contact.
   for (const [days, strict] of [[2, true], [1, true], [2, false]]) {
     const { bodies, signals, contacts } = oracleCited(almanac, oracles, k, eclipses, days);
-    if (!bodies.size && !signals.size) return all;
+    if (!bodies.size && !signals.size) return usual;
     const used = s => strict ? bodies.has(s.natalTarget) || bodies.has(s.moving) : contacts.has([s.moving, s.aspect, s.natalTarget].join('|'));
-    const kept = new Set(all.filter(s => isContact(s) && !used(s)).map(s => s.id));
+    const open = [...usual, ...all].filter((s, i, a) => a.indexOf(s) === i && isContact(s) && !used(s));
+    const kept = new Set(open.filter((s, i) => i < 2 || !s.id.startsWith('more-')).map(s => s.id));
     const fresh = all.flatMap(s => {
       if (isContact(s)) return kept.has(s.id) ? [s] : [];
       if (s.kind === 'shared natal theme') {
@@ -212,7 +217,7 @@ function oracleFresh(almanac, oracles, k, eclipses = {}) {
     });
     if (kept.size || (!strict && fresh.some(s => s.kind === 'lunar cycle' || s.kind === 'lunar/solar event'))) return fresh;
   }
-  return all;
+  return usual;
 }
 
 // Does a new reading retell a recent one? Compare the words that carry the subject.
@@ -226,7 +231,7 @@ function oracleOverlap(a, b) {
   return n ? [...x].filter(w => y.has(w)).length / n : 0;
 }
 function oracleEchoes(oracles, k, r) {
-  return [1, 2, 3, 4, 5].map(i => oracles?.[oracleDateShift(k, -i)]).filter(Boolean).find(o => oracleOverlap(o, r) >= ORACLE_TOO_CLOSE);
+  return [0, 1, 2, 3, 4, 5].map(i => oracles?.[oracleDateShift(k, -i)]).filter(Boolean).find(o => oracleOverlap(o, r) >= ORACLE_TOO_CLOSE);
 }
 
 // Group existing signals into interpretive threads, not a severity or luck
@@ -298,7 +303,7 @@ function oracleContext(state, k, chapterId, privateProfile = {}, situation = '')
         ...(priorWatch ? { priorWatch, observedOutcome: WATCH_OUTCOME[observed] } : {}),
       };
     }).filter((d) => d.observation || d.outcome || d.priorHeadline || d.observedOutcome);
-  const recentOracles = Object.entries(state.oracles || {}).filter(([date]) => date < k)
+  const recentOracles = Object.entries(state.oracles || {}).filter(([date]) => date <= k) // today's is there only when it is being replaced
     .sort(([a], [b]) => b.localeCompare(a)).slice(0, 5)
     .map(([date, r]) => ({ date, headline: oracleSafe(r.headline, 150), watch: oracleSafe(r.watch, 180) }))
     .filter((r) => r.headline || r.watch);

@@ -153,6 +153,10 @@ const oracleBusy = new Set();
 function oracleCanReveal(k) {
   return k === TODAY && k === tokyoDay() && !S.oracles[k] && !dayHasNote(S.days[k]);
 }
+/* once a day, and only before a note is tied to the reading */
+function oracleCanRedraw(k) {
+  return k === TODAY && k === tokyoDay() && !!S.oracles[k] && !S.oracles[k].first && !dayHasNote(S.days[k]);
+}
 function oracleReading(r) {
   return `<p class="qn" style="margin:0 0 12px;color:var(--ink)">${esc(r.headline)}</p>${prose(r.reading)}
     ${hd('watch for')}<p class="tx">${esc(r.watch)}</p>${r.ritual ? hd(r.version >= 3 ? 'something to try' : 'a small act of magic') + '<p class="tx">' + esc(r.ritual) + '</p>' : ''}`;
@@ -160,14 +164,16 @@ function oracleReading(r) {
 function oracleSheetActive(k) {
   return !$('#sheet').hidden && $('#rd')?.dataset.oracleDay === k;
 }
-function keepOracle(k, raw, evidence, source) {
+function keepOracle(k, raw, evidence, source, redraw = false) {
   const r = parseOracle(raw, evidence);
-  if (S.oracles[k]) {
+  const before = S.oracles[k];
+  if (before && !(redraw && oracleCanRedraw(k))) {
     if (oracleSheetActive(k)) more();
     return S.oracles[k]; // another device may have synced while writing
   }
-  if (!oracleCanReveal(k)) throw new Error('This day is no longer open for a new reading.');
-  const saved = { ...r, version: ORACLE_VERSION, revealedAt: Date.now(), source };
+  if (!before && !oracleCanReveal(k)) throw new Error('This day is no longer open for a new reading.');
+  const saved = { ...r, version: ORACLE_VERSION, revealedAt: Date.now(), source,
+    ...(before ? { first: { headline: before.headline, reading: before.reading, watch: before.watch, ritual: before.ritual || '', evidenceIds: before.evidenceIds || [], version: before.version, revealedAt: before.revealedAt } } : {}) };
   put('oracles', k, saved);
   if (sel === k && tabOn === 'today' && !$('#today').classList.contains('hush')) {
     $('#line').lastElementChild.textContent = 'read more';
@@ -177,9 +183,9 @@ function keepOracle(k, raw, evidence, source) {
   if (oracleSheetActive(k)) more();
   return saved;
 }
-async function copyOracle(k, prompt, evidence) {
+async function copyOracle(k, prompt, evidence, redraw = false) {
   const out = $('#rd');
-  if (!oracleSheetActive(k) || !oracleCanReveal(k)) return;
+  if (!oracleSheetActive(k) || !(redraw ? oracleCanRedraw(k) : oracleCanReveal(k))) return;
   let copied = true;
   try { await navigator.clipboard.writeText(prompt); } catch { copied = false; }
   if (!out.isConnected || !oracleSheetActive(k)) return;
@@ -190,16 +196,16 @@ async function copyOracle(k, prompt, evidence) {
     <button class="go" id="oracle-keep">Keep this reading</button>
     <button class="txt" id="oracle-cancel">Cancel</button>`;
   $('#ask').hidden = true;
-  $('#oracle-manual').hidden = true;
+  if ($('#oracle-manual')) $('#oracle-manual').hidden = true;
   if ($('#oracle-situation')) $('#oracle-situation').disabled = true;
   $('#oracle-keep').onclick = () => {
-    try { keepOracle(k, $('#oracle-paste').value, evidence, 'manual'); }
+    try { keepOracle(k, $('#oracle-paste').value, evidence, 'manual', redraw); }
     catch (e) { toast(e.message); }
   };
   $('#oracle-cancel').onclick = more;
 }
-async function revealOracle(k, evidence, manual = false) {
-  if (!oracleCanReveal(k) || oracleBusy.has(k)) return;
+async function revealOracle(k, evidence, manual = false, redraw = false) {
+  if (!(redraw ? oracleCanRedraw(k) : oracleCanReveal(k)) || oracleBusy.has(k)) return;
   if (!evidence.length) return toast('There is no almanac evidence for this day.');
   let prompt;
   try {
@@ -209,12 +215,12 @@ async function revealOracle(k, evidence, manual = false) {
     prompt = oraclePrompt(k, evidence, oracleContext(S, k, chOf(k) + 1, store.get('oracle-profile') || {}, getOracleSituation(k)));
   }
   catch (e) { return toast(e.message); }
-  if (manual || !canWrite()) return copyOracle(k, prompt, evidence);
+  if (manual || !canWrite()) return copyOracle(k, prompt, evidence, redraw);
   oracleBusy.add(k);
   if (oracleSheetActive(k)) {
     $('#ask').disabled = true;
     $('#ask').textContent = 'Reading the signs…';
-    $('#oracle-manual').hidden = true;
+    if ($('#oracle-manual')) $('#oracle-manual').hidden = true;
     if ($('#oracle-situation')) $('#oracle-situation').disabled = true;
   }
   try {
@@ -228,12 +234,12 @@ async function revealOracle(k, evidence, manual = false) {
       const other = await askWriter(prompt + '\nCorrection needed: your reading is too close to this recent one: ' + JSON.stringify(echo.headline + ' ' + echo.watch).slice(0, 420) + '. Write about a different subject in a different setting. Return only the JSON.');
       if (oracleOverlap(echo, parseOracle(other, evidence)) < oracleOverlap(echo, parseOracle(raw, evidence))) raw = other;
     } catch (e) {}
-    keepOracle(k, raw, evidence, 'relay');
+    keepOracle(k, raw, evidence, 'relay', redraw);
   } catch (e) {
     toast(TROUBLE[e?.code] || e.message || 'The oracle could not be reached. Try again.');
   } finally {
     oracleBusy.delete(k);
-    if (oracleSheetActive(k) && !S.oracles[k]) more();
+    if (oracleSheetActive(k) && (redraw || !S.oracles[k])) more();
   }
 }
 function more() {
@@ -246,6 +252,7 @@ function more() {
     saved = S.oracles[k],
     evidence = oracleFresh(ALMANAC, S.oracles, k, EC),
     can = oracleCanReveal(k) && evidence.length,
+    redraw = oracleCanRedraw(k) && evidence.length,
     pending = oracleBusy.has(k);
   const reading = saved ? oracleReading(saved)
     : can ? '<p class="tx">Take a breath. Your reading will be kept for today, just as it is revealed.</p>'
@@ -264,8 +271,9 @@ function more() {
       ${context.previousOracles.length ? hd('previous oracle themes') + context.previousOracles.map(d => prose([d.date, d.headline, d.watch].filter(Boolean).join(' · '))).join('') : ''}
       ${!context.profile && !Object.keys(context.personalGrimoire).length ? '<p class="tx">No personal portrait is saved yet. You can add one in Settings.</p>' : ''}`) : '';
   const controls = can ? `<button class="go" id="ask"${pending ? ' disabled' : ''}>${pending ? 'Reading the signs…' : "Reveal today's oracle"}</button>
-    <button class="txt" id="oracle-manual" ${pending || IN_CLAUDE || !canWrite() ? 'hidden' : ''}>Use ChatGPT directly</button>` : '';
-  sheet(`<h2>${k === TODAY ? 'Today' : long(k)}</h2><div id="rd" data-oracle-day="${esc(k)}">${reading}</div>${controls}<div style="height:22px"></div>${contextPreview}
+    <button class="txt" id="oracle-manual" ${pending || IN_CLAUDE || !canWrite() ? 'hidden' : ''}>Use ChatGPT directly</button>`
+    : redraw ? `<button class="txt" id="ask"${pending ? ' disabled' : ''}>${pending ? 'Reading the signs…' : 'Ask for a different reading'}</button>` : '';
+  sheet(`<h2>${k === TODAY ? 'Today' : long(k)}</h2><div id="rd" data-oracle-day="${esc(k)}">${reading}</div>${controls}<div style="height:22px"></div>${contextPreview}${saved?.first ? fold('Your first reading', oracleReading(saved.first)) : ''}
  ${fold(
    'The sky',
    `${EC[k] ? `<p class="tx"><b>${esc(EC[k][0])}.</b> ${esc(EC[k][1])}</p>` : ''}${slow.map((a) => `<p class="tx"><b>${esc(a.p)} and your ${esc(a.n === 'rising' ? 'rising sign' : a.n === a.p ? 'birth ' + a.n : a.n)}, until ${fmt(a.b, { day: 'numeric', month: 'long' })}.</b> ${esc(SLOW[a.p + '-' + a.n] || '')}</p>`).join('')}${hits(
@@ -284,4 +292,5 @@ function more() {
     $('#ask').onclick = () => revealOracle(k, evidence);
     $('#oracle-manual').onclick = () => revealOracle(k, evidence, true);
   }
+  if (redraw) $('#ask').onclick = () => revealOracle(k, evidence, false, true);
 }

@@ -25,5 +25,6 @@ For daily oracles, follow the direct, natural voice and evidence boundaries in `
 - Only card and coin readings name their cards.
 - Leave out illness, death, grief, loss and pets, unless the question asked right now is about them. `TENDER` in `js/prompts.js` keeps such notes from being sent or shown again. Keep it.
 - Two days in a row must not tell the same story. `oracleFresh` leaves out what the last two readings were built on, and `oracleEchoes` asks for one rewrite when a new text is too close to a recent one. Keep both.
+- A revealed reading stays as it is, with one exception the owner asked for: once a day, before a note is added, she can ask for a different reading. The first is kept inside it as `first`, and the replacement wins when copies are merged.
 - Daily oracles are checked by `parseOracle`; the tarot uses `tarotFaults` for basic spread/format checks; I Ching uses `ichingFaults` for basic cast/format checks; chapter uses `chapterFaults` for basic voice and sensitivity checks; legacy combined casts use `cardFaults`.
 - Follow the working plan in `BACKLOG.md`. Use synthetic fixtures in tests.

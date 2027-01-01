@@ -346,3 +346,29 @@ test('a reading that retells a recent one is noticed, a different one is not', (
   assert.ok(call(ev,'oracleEchoes',oracles,'2027-02-02',again));
   assert.equal(ev(`oracleEchoes(${JSON.stringify(oracles)}, '2027-02-02', ${JSON.stringify(other)}) === undefined`), true);
 });
+
+test('a different reading replaces the first once, keeps it, and survives sync', () => {
+  const ev = sandbox();
+  ev(`setInterval = () => {};
+    const TODAY = '2027-01-03';
+    let sel = TODAY, tabOn = 'chapter', date = TODAY;
+    const tokyoDay = () => date;
+    $ = () => ({ hidden: true, addEventListener() {}, classList: { contains: () => false }});
+  `);
+  ev(read('js/today.js'));
+  const e = call(ev, 'oracleEvidence', fixture, '2027-01-03');
+  call(ev, 'keepOracle', '2027-01-03', JSON.stringify(sample), e, 'relay');
+  const first = JSON.parse(ev(`JSON.stringify(S.oracles['2027-01-03'])`));
+  assert.equal(ev('oracleCanRedraw(TODAY)'), true);
+  const other = { ...sample, headline: 'An old friend could suggest dinner by the sea.' };
+  const second = call(ev, 'keepOracle', '2027-01-03', JSON.stringify(other), e, 'relay', true);
+  assert.equal(second.headline, other.headline);
+  assert.equal(second.first.headline, sample.headline);
+  assert.equal(ev('oracleCanRedraw(TODAY)'), false);
+  assert.equal(call(ev, 'keepOracle', '2027-01-03', JSON.stringify(sample), e, 'relay', true).headline, other.headline);
+  const a = { oracles: { '2027-01-03': first } }, b = { oracles: { '2027-01-03': second } };
+  assert.equal(call(ev, 'merge', a, b).oracles['2027-01-03'].headline, other.headline);
+  assert.equal(call(ev, 'merge', b, a).oracles['2027-01-03'].headline, other.headline);
+  ev(`S.oracles[TODAY] = ${JSON.stringify(first)}; S.days[TODAY] = { v: 'yes' };`);
+  assert.equal(ev('oracleCanRedraw(TODAY)'), false);
+});
