@@ -1,7 +1,8 @@
 /* The daily oracle is separate from the tarot and chapter prompts. Its evidence
    comes from the supplied almanac, not from a model's invented sky.
    This adapter does not yet verify the almanac's underlying calculations. */
-const ORACLE_VERSION = 4;
+const ORACLE_VERSION = 5;
+const ORACLE_TOO_CLOSE = 0.2;
 const ORACLE_BODIES = {
   Sun: 'identity, purpose and visibility',
   Moon: 'habits, feelings and immediate needs',
@@ -167,6 +168,67 @@ function oracleEvidence(almanac, k, eclipses = {}) {
   return result;
 }
 
+// A contact can last for several days, and so can everything around one planet. Leave out
+// what the last two readings were built on, so that each day opens a different subject.
+// IDs are never renumbered: a saved reading can always be traced to its full evidence.
+function oracleCited(almanac, oracles, k, eclipses, days) {
+  const bodies = new Set(), signals = new Set(), contacts = new Set();
+  for (let i = 1; i <= days; i++) {
+    const date = oracleDateShift(k, -i), cited = oracles?.[date]?.evidenceIds;
+    if (!Array.isArray(cited)) continue;
+    const all = new Map(oracleEvidence(almanac, date, eclipses).map(s => [s.id, s]));
+    for (const id of cited) {
+      const s = all.get(id);
+      if (!s) continue;
+      for (const c of [s, ...(s.linkedSignals || []).map(x => all.get(x))]) {
+        if (!c) continue;
+        if (c.aspect) contacts.add([c.moving, c.aspect, c.natalTarget].join('|'));
+        if (c.natalTarget) bodies.add(c.natalTarget);
+        if (c.moving && c.moving !== 'Moon') bodies.add(c.moving);
+      }
+      if (s.kind === 'lunar cycle') signals.add('moon ' + s.sign);
+    }
+  }
+  return { bodies, signals, contacts };
+}
+function oracleFresh(almanac, oracles, k, eclipses = {}) {
+  const all = oracleEvidence(almanac, k, eclipses);
+  const isContact = s => s.kind === 'daily contact' || s.kind === 'background contact';
+  // Strict first. On quiet days allow a planet to return, but never the very same contact.
+  for (const [days, strict] of [[2, true], [1, true], [2, false]]) {
+    const { bodies, signals, contacts } = oracleCited(almanac, oracles, k, eclipses, days);
+    if (!bodies.size && !signals.size) return all;
+    const used = s => strict ? bodies.has(s.natalTarget) || bodies.has(s.moving) : contacts.has([s.moving, s.aspect, s.natalTarget].join('|'));
+    const kept = new Set(all.filter(s => isContact(s) && !used(s)).map(s => s.id));
+    const fresh = all.flatMap(s => {
+      if (isContact(s)) return kept.has(s.id) ? [s] : [];
+      if (s.kind === 'shared natal theme') {
+        const linkedSignals = s.linkedSignals.filter(id => kept.has(id));
+        return linkedSignals.length > 1 ? [{ ...s, linkedSignals }] : [];
+      }
+      if (s.kind === 'longer backdrop') return used(s) ? [] : [s];
+      if (s.kind === 'lunar cycle') return signals.has('moon ' + s.sign) ? [] : [s];
+      return [s];
+    });
+    if (kept.size || (!strict && fresh.some(s => s.kind === 'lunar cycle' || s.kind === 'lunar/solar event'))) return fresh;
+  }
+  return all;
+}
+
+// Does a new reading retell a recent one? Compare the words that carry the subject.
+const ORACLE_COMMON = new Set(('about actually after again against almost already also although always another anything around away back because been before being better between both cannot catch close could does doing done down each either else enough even ever every everything feel feeling feels felt find first from getting give going good hard have having here idea instead into itself just keep kind know less like little long look lot made make makes making maybe mean means might more most much need never next nothing notice only other over own part people perhaps probably quite rather really right same seem should since small some someone something somewhere soon start still such sure take than that their them then there these they thing things think this those though through today together tonight towards under until usual usually very want wants way well were what when where whether which while will with without work would your yourself yours').split(' '));
+function oracleWords(r) {
+  return new Set(`${r?.headline || ''} ${r?.reading || ''} ${r?.watch || ''}`.toLowerCase().replace(/[’']\w*/g, '').match(/[a-z]{4,}/g)
+    ?.filter(w => !ORACLE_COMMON.has(w)).map(w => w.replace(/(?:ing|edly|ed|er|est|ly|es|s|e)$/, '')) || []);
+}
+function oracleOverlap(a, b) {
+  const x = oracleWords(a), y = oracleWords(b), n = Math.min(x.size, y.size);
+  return n ? [...x].filter(w => y.has(w)).length / n : 0;
+}
+function oracleEchoes(oracles, k, r) {
+  return [1, 2, 3, 4, 5].map(i => oracles?.[oracleDateShift(k, -i)]).filter(Boolean).find(o => oracleOverlap(o, r) >= ORACLE_TOO_CLOSE);
+}
+
 // Group existing signals into interpretive threads, not a severity or luck
 // score. A moving body and a natal target occupy different roles. Repeated
 // references are useful for synthesis but are not independent observations.
@@ -260,9 +322,10 @@ READING METHOD
 - When different bodies contact the same natal point, read their aspects together. Repetition is not independent proof; cite an echo with at least one linked contact.
 - The Moon's daily sign and waxing/waning phase colour the reading. Exact new/full moon markers are separate from the approximate phase interval. Use this as atmosphere rather than claiming a new event each day.
 - Four Pillars and the Japanese almanac are separate traditions. Do not force agreement or turn their symbols into a luck score.
-- The private grimoire and optional knownSituation are context, not divinatory evidence. Recent explicitly supplied circumstances matter more than default routines; use them to choose the setting without repeating them as predictions. If she says this is an unusually difficult or busy period, do not assume a lighthearted ordinary day, invent the reason, or imply a specific outcome. The weekday is known, her schedule is not unless provided. Earlier outcome is subjective resonance; observedOutcome reports whether priorWatch happened. Neither is proof. Learn from misses without explaining them away. Don't invent events or repeat earlier headlines.
+- The private grimoire and optional knownSituation are context, not divinatory evidence. Recent explicitly supplied circumstances matter more than default routines; use them to choose the setting without repeating them as predictions. If she says this is an unusually difficult or busy period, do not assume a lighthearted ordinary day, invent the reason, or imply a specific outcome. The weekday is known, her schedule is not unless provided. Earlier outcome is subjective resonance; observedOutcome reports whether priorWatch happened. Neither is proof. Learn from misses without explaining them away. Don't invent events.
+- previousOracles are her last readings. Today must concern a different part of life, experience and watch, not the same idea in new words.
 - Read for possibility, tension and agency, not chores. A reading may be playful, sensual, intellectual, ambitious, domestic, curious or uncomfortable: not everything concerns work, exhaustion or boundaries. Give a distinct insight rather than reflexive reassurance or advice.
-- Choose 1–3 decisive signal IDs after considering the whole picture. Identify the underlying emotional, intellectual, relational or practical tension first, then what it might look like in her life. Ask what would actually make the experience matter, not just what small incident could fit the symbol. If several symbols converge, explore that depth; if they conflict, articulate the trade-off instead of picking whichever sounds pleasant. If the sky is quiet, say something modest or brief. Never infer the scale of a real-world event from astrological intensity.
+- Choose 1–3 decisive signal IDs after considering the whole picture. Identify the underlying emotional, intellectual, relational or practical tension first, then what it might look like in her life. If several symbols converge, explore that depth; if they conflict, articulate the trade-off instead of picking whichever sounds pleasant. If the sky is quiet, say something modest or brief. Never infer the scale of a real-world event from astrological intensity.
 - Make a distinguishable forecast of what she might notice, feel, discover or encounter, not just advice. Use the headline for the central experience, and the watch as one concrete possible manifestation rather than the whole importance of the day. Avoid catch-all predictions, guaranteed future events, knowledge of others' minds, high-stakes advice, invented details, or predictions of tragedies. Do not shrink every theme to an errand, purchase, compliment or incidental conversation.
 
 VISIBLE VOICE
@@ -270,7 +333,7 @@ VISIBLE VOICE
 - Say what you mean in the first sentence. The headline must make complete sense on its own without the rest of the reading, today's symbols, or remembered context. Use ordinary words, concrete nouns and actions. No enigmatic phrases, poetic indirection, vague metaphors, slogans, or sentences that sound profound but convey little. Short sentences are fine.
 - Write like a real conversation. Make one clear point; the second sentence develops the first, rather than changing the subject. The headline, reading and watch must all concern that same experience. Explain what it might look like and why it would matter in everyday life; don't explain the astrology. Don't repeat the headline in different words or add an unrelated lesson to fill space.
 - Advice is optional and must follow directly from the forecast. Do not turn every day into a productivity tip, an instruction to slow down, or a therapy session. No forced positivity, generic encouragement or needless hedging; acknowledge uncertainty without making every sentence conditional. Don't restate her biography. Avoid illness, death, grief, loss and pets; do not indirectly allude to them.
-- Style example only: instead of "An unexpected invitation may open a door", say "Someone may ask you to join something you hadn't planned on doing. You might be more interested than you expected." Never reuse the topic unless supported. Rewrite any unclear sentence.
+- Style example only: instead of "An unexpected invitation may open a door", say "Someone may ask you to join something you hadn't planned on doing. You might be more interested than you expected." Never reuse the topic unless supported.
 
 OUTPUT
 Return a single JSON object and nothing else:
@@ -284,8 +347,9 @@ ${JSON.stringify({ date: k, weekday: new Date(k + 'T12:00:00Z').toLocaleDateStri
   let output = build(personal);
   // The existing relay accepts 14,000 characters. Leave room for a single
   // format-repair instruction, dropping oldest historical entries first.
+  // The last three readings stay longest, because today must differ from them.
   while (output.length > 13700 && (personal.previousOracles.length || personal.previousDays.length)) {
-    if (personal.previousOracles.length) personal.previousOracles.pop();
+    if (personal.previousOracles.length > 3 || !personal.previousDays.length) personal.previousOracles.pop();
     else personal.previousDays.pop();
     output = build(personal);
   }

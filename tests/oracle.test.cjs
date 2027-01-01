@@ -184,7 +184,7 @@ test('keeper guards Today, preserves first reveal, and stores only parsed result
   assert.equal(ev('oracleCanReveal(TODAY)'), true);
   assert.equal(ev('oracleCanReveal("2027-01-04")'), false);
   const stored = call(ev, 'keepOracle', '2027-01-03', JSON.stringify(sample), e, 'manual');
-  assert.equal(stored.version, 4);
+  assert.equal(stored.version, 5);
   assert.equal(stored.source, 'manual');
   assert.ok(stored.revealedAt > 0);
   assert.equal(ev('oracleCanReveal(TODAY)'), false);
@@ -321,4 +321,28 @@ test('crowded prompts preserve every signal and writing preferences without chan
   assert.equal(ev('sent.context.personalGrimoire.preferences===fullPortrait.preferences'), true);
   assert.equal(ev('sent.context.previousDays.length'),0);
   assert.equal(ev('Object.keys(sent.context.personalGrimoire).length'),5);
+});
+
+test('a contact that lasts several days does not carry several readings', () => {
+  const ev = sandbox(), h = (...hits) => ({ moon: 'Libra', hits, tags: [], rok: '', gz: '' });
+  const word = ['Mercury','square','Mercury',0.2], sun = ['Sun','square','Mercury',0.3], love = ['Venus','trine','Moon',0.4];
+  const almanac = { RISING: 'Leo', D: { '2027-02-01': h(word, sun), '2027-02-02': h(word, sun, love), '2027-02-03': h(word) } };
+  const first = call(ev,'oracleEvidence',almanac,'2027-02-01');
+  const cited = { '2027-02-01': { evidenceIds: first.filter(s => s.kind === 'daily contact').map(s => s.id) } };
+  const second = call(ev,'oracleFresh',almanac,cited,'2027-02-02');
+  assert.deepEqual(second.filter(s => s.kind === 'daily contact').map(s => s.moving), ['Venus']);
+  assert.equal(second.some(s => s.kind === 'shared natal theme'), false);
+  const all = call(ev,'oracleEvidence',almanac,'2027-02-02'), venus = second.find(s => s.moving === 'Venus');
+  assert.deepEqual(all.find(s => s.id === venus.id), venus); // same ID, so saved evidence stays traceable
+  assert.deepEqual(call(ev,'oracleFresh',almanac,{},'2027-02-02'), all);
+  assert.ok(call(ev,'oracleFresh',almanac,cited,'2027-02-03').length);
+});
+test('a reading that retells a recent one is noticed, a different one is not', () => {
+  const ev = sandbox();
+  const old = { headline: 'The garden gate could surprise a neighbour.', reading: 'Somebody leaves tulips beside the wooden gate and the neighbour stops to talk.', watch: 'A neighbour mentions the tulips.' };
+  const again = { headline: 'A neighbour may ask who planted the tulips.', reading: 'The wooden gate stays open and the garden fills with talk.', watch: 'Somebody stops beside the gate.' };
+  const other = { headline: 'An old friend could suggest dinner by the sea.', reading: 'The evening turns playful and nobody checks the clock.', watch: 'Somebody brings dessert to share.' };
+  const oracles = { '2027-02-01': old };
+  assert.ok(call(ev,'oracleEchoes',oracles,'2027-02-02',again));
+  assert.equal(ev(`oracleEchoes(${JSON.stringify(oracles)}, '2027-02-02', ${JSON.stringify(other)}) === undefined`), true);
 });

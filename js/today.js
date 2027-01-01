@@ -222,6 +222,12 @@ async function revealOracle(k, evidence, manual = false) {
     // One bounded repair for malformed output. Do not draw new evidence.
     try { parseOracle(raw, evidence); }
     catch (e) { raw = await askWriter(prompt + '\nCorrection needed: ' + e.message + ' Keep the same evidence and interpretation. Return only the corrected JSON.'); }
+    // One rewrite if it still tells a recent story again. The first version stays if the second fails.
+    const echo = oracleEchoes(S.oracles, k, parseOracle(raw, evidence));
+    if (echo) try {
+      const other = await askWriter(prompt + '\nCorrection needed: your reading is too close to this recent one: ' + JSON.stringify(echo.headline + ' ' + echo.watch).slice(0, 420) + '. Write about a different subject in a different setting. Return only the JSON.');
+      if (oracleOverlap(echo, parseOracle(other, evidence)) < oracleOverlap(echo, parseOracle(raw, evidence))) raw = other;
+    } catch (e) {}
     keepOracle(k, raw, evidence, 'relay');
   } catch (e) {
     toast(TROUBLE[e?.code] || e.message || 'The oracle could not be reached. Try again.');
@@ -238,7 +244,7 @@ function more() {
     slow = ARCS.filter((a) => k >= a.a && k <= a.b),
     old = store.get('r8-' + k),
     saved = S.oracles[k],
-    evidence = oracleEvidence(ALMANAC, k, EC),
+    evidence = oracleFresh(ALMANAC, S.oracles, k, EC),
     can = oracleCanReveal(k) && evidence.length,
     pending = oracleBusy.has(k);
   const reading = saved ? oracleReading(saved)
